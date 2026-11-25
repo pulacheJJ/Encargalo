@@ -232,8 +232,10 @@ class LocalDatabase {
       );
       if (operation['action'] == 'quote') {
         final payload = jsonDecode(operation['payload'] as String) as Json;
-        final key =
-            'quote-draft:${operation['owner']}:${payload['data']['request_id']}';
+        final key = quoteDraftKey(
+          operation['owner'] as String,
+          payload['data']['request_id'] as String,
+        );
         final cacheRows = await tx.query(
           'cache',
           where: 'key=?',
