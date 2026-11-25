@@ -26,7 +26,7 @@ Los pagos son una **simulación explícita**, con registro persistente, idempote
 - `lib/features/marketplace/`: consultas de mercado, comparación, cotizaciones y seguimiento.
 - `lib/features/payments/`: contratos, repositorio e interfaz del registro de pagos/cancelaciones simuladas.
 - `supabase/migrations/`: esquema, restricciones, RLS, RPC, Storage privado, Realtime y caché de geocodificación.
-- `supabase/functions/`: emisor FCM HTTP v1 y proxy restringido a distritos de Piura.
+- `supabase/functions/`: emisor FCM HTTP v1 y proxy de referencias restringido a los 65 distritos de Piura del catálogo (se resuelven por código de ubigeo, así que los homónimos como Salitral se distinguen por provincia).
 - `backend-tests/`: PostgreSQL WASM aislado para seguridad; no es un servidor del producto.
 - `test/`: moneda, JSON/HTTP, SQLite, migración, cola, hardware con dobles y accesibilidad del estado sin configuración.
 - `assets/locations/`: 1.893 distritos, 25 regiones y licencia MIT del conjunto versionado; no son ubicaciones inventadas. La API del catálogo se consulta sin enviar direcciones personales a terceros.
