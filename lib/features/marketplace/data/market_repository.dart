@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/offline_snapshots.dart';
 import '../../../core/network/query_cache.dart';
 import '../../../core/network/signed_urls.dart';
+import 'photo_storage.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
 import '../domain/request_lookup.dart';
@@ -17,7 +18,13 @@ class MarketRepository implements OrderActions, RequestLookup {
   /// Last successful reads of these tables are kept so they can be consulted
   /// without a connection. Requests and the home overview are not covered.
   final OfflineSnapshots? snapshots;
-  MarketRepository(this.api, this.cloud, {this.snapshots});
+  final PhotoStorage storage;
+  MarketRepository(
+    this.api,
+    this.cloud, {
+    this.snapshots,
+    PhotoStorage? storage,
+  }) : storage = storage ?? SupabasePhotoStorage(cloud);
   static const _offlineTables = {'orders', 'quotes', 'profiles'};
   final _queries = QueryCache();
   void invalidate() => _queries.invalidate();
@@ -196,16 +203,7 @@ class MarketRepository implements OrderActions, RequestLookup {
       );
     }
     try {
-      await cloud.storage
-          .from('references')
-          .upload(
-            path,
-            File(photo.localPath!),
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: false,
-            ),
-          );
+      await storage.upload(path, File(photo.localPath!));
     } on StorageException catch (e) {
       // Una subida confirmada cuya respuesta se perdió se recupera sin sobreescribirla.
       if (e.statusCode != '409' &&
@@ -213,8 +211,7 @@ class MarketRepository implements OrderActions, RequestLookup {
           e.error != 'Duplicate') {
         rethrow;
       }
-      final object = await cloud.storage.from('references').info(path);
-      if ((object.size ?? object.metadata?['size']) != photo.bytes) {
+      if (await storage.size(path) != photo.bytes) {
         throw ApiFailure(
           'La foto remota no coincide. Se conservará la copia local.',
         );
