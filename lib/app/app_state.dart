@@ -13,6 +13,8 @@ import '../core/notifications/push_service.dart';
 import '../core/background/sync_service.dart';
 import '../core/device/hardware_services.dart';
 import '../core/network/api_client.dart';
+import '../core/network/offline_snapshots.dart';
+import '../core/storage/local_snapshot_store.dart';
 import '../core/async/single_flight.dart';
 import '../features/auth/domain/auth_gateway.dart';
 import '../features/auth/data/supabase_auth_gateway.dart';
@@ -37,6 +39,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   RealtimeChannel? _channel;
   Timer? _repaint;
   int revision = 0, _generation = 0;
+  /// Set while a saved copy of orders or quotes is shown instead of fresh data.
+  DateTime? snapshotAt;
   Json? pendingRoute;
   bool recovering = false;
   bool _disposed = false;
@@ -76,7 +80,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       );
       final cloud = Supabase.instance.client;
       authentication = SupabaseAuthGateway(cloud.auth);
-      repository = MarketRepository(authenticatedApi(cloud), cloud);
+      repository = MarketRepository(
+        authenticatedApi(cloud),
+        cloud,
+        snapshots: OfflineSnapshots(
+          LocalSnapshotStore(local!),
+          onStale: snapshotServed,
+          onFresh: snapshotFresh,
+        ),
+      );
       profiles = ProfileRepository(repository!.api);
       sync = SyncService(local!, repository!);
       push = PushService(repository!, local!, (data) {
@@ -350,10 +362,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void snapshotServed(DateTime at) {
+    if (_disposed || snapshotAt == at) return;
+    snapshotAt = at;
+    notifyListeners();
+  }
+
+  void snapshotFresh() {
+    if (_disposed || snapshotAt == null) return;
+    snapshotAt = null;
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     final uid = owner;
     repository?.invalidate();
     await prefs!.remove('active_user');
+    // Saved copies of orders and quotes leave with the session.
+    if (uid != null) await LocalSnapshotStore(local!).clearAccount(uid);
+    snapshotAt = null;
     if (Platform.isAndroid && uid != null) await Workmanager().cancelByTag(uid);
     await _unsubscribe();
     try {

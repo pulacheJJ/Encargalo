@@ -107,44 +107,42 @@ void main() {
 
     test('Guarda y recupera filas y la fecha de guardado', () async {
       final before = DateTime.now().toUtc().subtract(const Duration(seconds: 1));
-      final store = LocalSnapshotStore(local, 'ana');
-      await store.save('orders:1', [
+      final store = LocalSnapshotStore(local);
+      await store.save('ana:orders:1', [
         {'id': 'o1', 'total_cents': 20000},
       ]);
-      final snap = (await store.read('orders:1'))!;
+      final snap = (await store.read('ana:orders:1'))!;
       expect(snap.rows, [
         {'id': 'o1', 'total_cents': 20000},
       ]);
       expect(snap.savedAt.isAfter(before), isTrue);
-      expect(await store.read('otra'), isNull);
+      expect(await store.read('ana:otra'), isNull);
     });
 
-    test('Cada cuenta ve solo sus copias y cerrar sesión borra solo las suyas', () async {
-      final ana = LocalSnapshotStore(local, 'ana');
-      final beto = LocalSnapshotStore(local, 'beto');
-      await ana.save('orders:1', [
+    test('Cerrar sesión borra solo las copias de esa cuenta y nada más del caché', () async {
+      final store = LocalSnapshotStore(local);
+      await store.save('ana:orders:1', [
         {'id': 'de-ana'},
       ]);
-      await beto.save('orders:1', [
+      await store.save('beto:orders:1', [
         {'id': 'de-beto'},
       ]);
       await local.cache(quoteDraftKey('ana', 'req1'), '{"operation":"x"}', const Duration(days: 1));
-      expect((await ana.read('orders:1'))!.rows.single['id'], 'de-ana');
-      expect((await beto.read('orders:1'))!.rows.single['id'], 'de-beto');
+      expect((await store.read('ana:orders:1'))!.rows.single['id'], 'de-ana');
 
-      await ana.clear();
-      expect(await ana.read('orders:1'), isNull);
-      expect(await beto.read('orders:1'), isNotNull);
+      await store.clearAccount('ana');
+      expect(await store.read('ana:orders:1'), isNull);
+      expect(await store.read('beto:orders:1'), isNotNull);
       expect(await local.cached(quoteDraftKey('ana', 'req1')), isNotNull);
     });
 
     test('Las copias vencen', () async {
-      final store = LocalSnapshotStore(local, 'ana', ttl: const Duration(milliseconds: 5));
-      await store.save('orders:1', [
+      final store = LocalSnapshotStore(local, ttl: const Duration(milliseconds: 5));
+      await store.save('ana:orders:1', [
         {'id': 'o1'},
       ]);
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      expect(await store.read('orders:1'), isNull);
+      expect(await store.read('ana:orders:1'), isNull);
     });
   });
 }

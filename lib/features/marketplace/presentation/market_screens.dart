@@ -508,6 +508,7 @@ class _QuoteComparisonState extends State<QuoteComparison> {
           (quotes) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const OfflineNotice(),
               if (quotes.isEmpty)
                 const EmptyState(
                   'Aún no hay propuestas',
@@ -877,6 +878,7 @@ class _BusinessQuotesScreenState extends State<BusinessQuotesScreen> {
     final app = context.watch<AppState>();
     return PageBody(
       children: [
+        const OfflineNotice(),
         const SectionTitle(
           'Tus propuestas',
           subtitle: 'Solo cotizaciones enviadas por este negocio.',
@@ -959,6 +961,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final app = context.watch<AppState>();
     return PageBody(
       children: [
+        const OfflineNotice(),
         SectionTitle(
           app.isBusiness ? 'Encargos que estás creando' : 'Tus pedidos',
           subtitle: 'Acuerdos confirmados y su avance real.',
@@ -1097,6 +1100,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       appBar: AppBar(title: const Text('Seguimiento del pedido')),
       body: PageBody(
         children: [
+          const OfflineNotice(),
           DataView<OrderItem>(
             revision: app.revision + refresh,
             load: () => app.repository!.order(widget.id),

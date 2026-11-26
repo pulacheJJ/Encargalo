@@ -85,6 +85,38 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
+/// Tells the user that the lists below come from a saved copy.
+class OfflineNotice extends StatelessWidget {
+  const OfflineNotice({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final at = context.watch<AppState>().snapshotAt;
+    if (at == null) return const SizedBox.shrink();
+    final local = at.toLocal();
+    final time =
+        '${dateOnly(local)} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Sin conexión: se muestran datos guardados el $time. Se actualizarán al volver la conexión.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   final String title, body;
   final IconData icon;

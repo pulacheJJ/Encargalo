@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/offline_snapshots.dart';
 import '../../../core/network/query_cache.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
@@ -12,13 +13,26 @@ import '../domain/request_lookup.dart';
 class MarketRepository implements OrderActions, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
-  MarketRepository(this.api, this.cloud);
+  /// Last successful reads of these tables are kept so they can be consulted
+  /// without a connection. Requests and the home overview are not covered.
+  final OfflineSnapshots? snapshots;
+  MarketRepository(this.api, this.cloud, {this.snapshots});
+  static const _offlineTables = {'orders', 'quotes', 'profiles'};
   final _queries = QueryCache();
   void invalidate() => _queries.invalidate();
-  Future<List<Json>> _select(String table, {Json? query}) => _queries.get(
-    '$userId:$table:${jsonEncode(query)}',
-    () => api.select(table, query: query),
-  );
+  Future<List<Json>> _select(String table, {Json? query}) {
+    // The account id is read now, so the copy belongs to the account that
+    // asked even if another one signs in before the answer arrives.
+    final key = '$userId:$table:${jsonEncode(query)}';
+    final saved = snapshots;
+    return _queries.get(
+      key,
+      () =>
+          saved != null && _offlineTables.contains(table)
+              ? saved.select(key, () => api.select(table, query: query))
+              : api.select(table, query: query),
+    );
+  }
   Future<HomeOverview> overview() => _queries.get(
     '$userId:home',
     () async => HomeOverview.fromJson(await api.rpcRecord('home_overview', {})),
@@ -139,10 +153,13 @@ class MarketRepository implements OrderActions, RequestLookup {
     return OrderItem.fromJson(rows.single);
   }
 
-  Future<List<Json>> history(String order) => api.select(
-    'order_history',
-    query: {'order_id': 'eq.$order', 'order': 'created_at.asc', 'limit': 10},
-  );
+  Future<List<Json>> history(String order) {
+    Future<List<Json>> load() => api.select(
+      'order_history',
+      query: {'order_id': 'eq.$order', 'order': 'created_at.asc', 'limit': 10},
+    );
+    return snapshots?.select('$userId:order_history:$order', load) ?? load();
+  }
   Future<List<Notice>> notifications({int offset = 0}) async =>
       (await api.select(
         'notifications',

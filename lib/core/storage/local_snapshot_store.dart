@@ -3,19 +3,17 @@ import '../domain/models.dart';
 import '../network/offline_snapshots.dart';
 import 'local_database.dart';
 
-/// Snapshots stored in the local `cache` table, one namespace per account so a
-/// device shared by two accounts never mixes their data.
+/// Snapshots stored in the local `cache` table. Keys must start with the
+/// account id (`<account>:<query>`), so the account is fixed when the read
+/// starts: an answer that arrives after an account switch is still saved under
+/// the account that asked for it, and a device shared by two accounts never
+/// mixes their data.
 class LocalSnapshotStore implements SnapshotStore {
   final LocalDatabase local;
-  final String owner;
   final Duration ttl;
-  const LocalSnapshotStore(
-    this.local,
-    this.owner, {
-    this.ttl = const Duration(days: 7),
-  });
+  const LocalSnapshotStore(this.local, {this.ttl = const Duration(days: 7)});
 
-  String get _prefix => 'snapshot:$owner:';
+  static const _prefix = 'snapshot:';
 
   @override
   Future<void> save(String key, List<Json> rows) => local.cache(
@@ -38,6 +36,7 @@ class LocalSnapshotStore implements SnapshotStore {
     );
   }
 
-  /// Removes this account's copies (on sign-out) and nothing else in the cache.
-  Future<void> clear() => local.deleteCached(_prefix);
+  /// Removes one account's copies (on sign-out) and nothing else in the cache.
+  Future<void> clearAccount(String account) =>
+      local.deleteCached('$_prefix$account:');
 }
