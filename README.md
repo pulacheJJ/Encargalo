@@ -56,6 +56,12 @@ npm ci
 npm test
 ```
 
+`npm test` necesita Node 22.18 o superior: la prueba de geocodificación importa un módulo `.ts` y Node quita los tipos de forma nativa desde esa versión.
+
+### Integración continua
+
+`.github/workflows/ci.yml` ejecuta en cada pull request y en cada push a `main`: `flutter analyze` y `flutter test` con Flutter 3.29.3, y las pruebas de `backend-tests/` con Node 24. `test/journey_test.dart` recorre el flujo completo (publicar sin conexión, cotizar, aceptar, pagar el adelanto y el saldo simulados, avanzar el pedido y entregarlo) contra una nube simulada en memoria, sin cuentas ni secretos. No sustituye la prueba real contra Supabase de `tools/test-cloud.ts`.
+
 ## Compilación y firma
 
 `pe.edu.unp.encargalo`, fuentes `1.1.0+4`, Android 7.0/API 24 o superior. La firma original se conserva para actualizaciones sin desinstalar. **No regenerar la firma existente.** `.secrets/`, la configuración pública local y `android/key.properties` quedan fuera de Git; las claves privadas no pertenecen a la APK ni a una distribución de fuentes. El manifiesto externo indica qué versión corresponde realmente al archivo APK disponible.
