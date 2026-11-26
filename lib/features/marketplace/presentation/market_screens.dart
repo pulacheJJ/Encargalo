@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/domain/models.dart';
-import '../../../core/domain/json_codec.dart';
 import '../../../app/app_state.dart';
 import '../../../core/widgets/common.dart';
 import '../../requests/presentation/request_editor_screen.dart';
 import '../../payments/presentation/order_commerce_panel.dart';
+import '../domain/quote_rules.dart';
+import 'quote_editor.dart';
 
 Future<void> createRequest(BuildContext context) async {
   final app = context.read<AppState>();
@@ -696,70 +697,42 @@ class QuoteEditorScreen extends StatefulWidget {
 class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
   final form = GlobalKey<FormState>();
   final total = TextEditingController(), conditions = TextEditingController();
-  final deposit = TextEditingController(text: '0');
-  late DateTime promised, expires;
-  late String id, operation;
-  bool restored = false, sending = false;
-  String get cacheKey =>
-      'quote-draft:${context.read<AppState>().owner}:${widget.request.id}';
+  final deposit = TextEditingController();
+  late final QuoteEditor vm;
   @override
   void initState() {
     super.initState();
-    final q = widget.existing;
-    id = q?.id ?? uuid.v4();
-    operation = uuid.v4();
-    promised = q?.promisedDate ?? widget.request.desiredDate;
-    expires = q?.expiresAt ?? DateTime.now().add(const Duration(days: 2));
-    if (q != null) {
-      total.text =
-          '${q.totalCents ~/ 100}.${(q.totalCents % 100).toString().padLeft(2, '0')}';
-      conditions.text = q.conditions;
-      deposit.text = (q.depositCents / 100).toStringAsFixed(2);
-    }
+    final app = context.read<AppState>();
+    vm = QuoteEditor(
+      widget.request,
+      app.local!,
+      owner: app.owner!,
+      existing: widget.existing,
+      synchronize: app.synchronize,
+    );
+    vm.addListener(_changed);
+    _fromEditor();
     restore();
   }
 
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _fromEditor() {
+    total.text = vm.total;
+    conditions.text = vm.conditions;
+    deposit.text = vm.deposit;
+  }
+
   Future<void> restore() async {
-    final app = context.read<AppState>();
-    final raw = await app.local!.cached(cacheKey);
-    if (raw != null && mounted) {
-      final j = decodeJson(raw);
-      setState(() {
-        total.text = j['total'];
-        conditions.text = j['conditions'];
-        deposit.text = j['deposit'] ?? '0';
-        promised = DateTime.parse(j['promised']);
-        expires = DateTime.parse(j['expires']);
-        id = j['id'];
-        operation = j['operation'];
-        restored = true;
-      });
-    }
-  }
-
-  Future<void> save() async {
-    await context.read<AppState>().local!.cache(
-      cacheKey,
-      encodeJson({
-        'total': total.text,
-        'conditions': conditions.text,
-        'deposit': deposit.text,
-        'promised': promised.toIso8601String(),
-        'expires': expires.toIso8601String(),
-        'id': id,
-        'operation': operation,
-      }),
-      const Duration(days: 30),
-    );
-  }
-
-  Future<void> changedDraft() async {
-    operation = uuid.v4();
-    await save();
+    if (await vm.restore() && mounted) setState(_fromEditor);
   }
 
   @override
   void dispose() {
+    vm.removeListener(_changed);
+    vm.dispose();
     total.dispose();
     conditions.dispose();
     deposit.dispose();
@@ -769,10 +742,7 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
-    final canEdit =
-        !sending &&
-        widget.request.status == 'open' &&
-        (widget.existing == null || widget.existing!.status == 'sent');
+    final canEdit = vm.canEdit;
     return Scaffold(
       appBar: AppBar(title: const Text('Tu propuesta')),
       body: PageBody(
@@ -782,7 +752,7 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
             subtitle:
                 '${widget.request.quantity} unidades · deseado para ${dateOnly(widget.request.desiredDate)}',
           ),
-          if (restored)
+          if (vm.restored)
             const Text('Se recuperó un borrador local. Aún no está enviado.'),
           Form(
             key: form,
@@ -800,15 +770,8 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                     helperText:
                         'Incluye materiales, personalización y costos acordados.',
                   ),
-                  validator: (v) {
-                    try {
-                      parseMoney(v ?? '');
-                      return null;
-                    } catch (e) {
-                      return e.toString();
-                    }
-                  },
-                  onChanged: (_) => changedDraft(),
+                  validator: validateQuoteTotal,
+                  onChanged: (v) => vm.edit(total: v),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -823,17 +786,8 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                     helperText:
                         'Entre 0 y 50% del total. Pago simulado, sin dinero real.',
                   ),
-                  validator: (v) {
-                    try {
-                      final amount = parseMoney(v ?? '', allowZero: true);
-                      return amount > parseMoney(total.text) ~/ 2
-                          ? 'El adelanto máximo es el 50%'
-                          : null;
-                    } catch (_) {
-                      return 'Ingresa 0 o un importe válido';
-                    }
-                  },
-                  onChanged: (_) => changedDraft(),
+                  validator: (v) => validateQuoteDeposit(v, total.text),
+                  onChanged: (v) => vm.edit(deposit: v),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -844,12 +798,8 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Condiciones del acuerdo',
                   ),
-                  validator:
-                      (v) =>
-                          (v?.trim().length ?? 0) < 5
-                              ? 'Describa las condiciones'
-                              : null,
-                  onChanged: (_) => changedDraft(),
+                  validator: validateQuoteConditions,
+                  onChanged: (v) => vm.edit(conditions: v),
                 ),
               ],
             ),
@@ -860,25 +810,20 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                     ? null
                     : () async {
                       final today = DateTime.now();
-                      if (widget.request.desiredDate.isBefore(
-                        DateTime(today.year, today.month, today.day),
-                      )) {
+                      if (vm.desiredDateExpired(today)) {
                         message(context, 'La fecha deseada ya venció.');
                         return;
                       }
                       final d = await showDatePicker(
                         context: context,
-                        initialDate: promised,
+                        initialDate: vm.promised,
                         firstDate: DateTime(today.year, today.month, today.day),
                         lastDate: widget.request.desiredDate,
                       );
-                      if (d != null) {
-                        setState(() => promised = d);
-                        await changedDraft();
-                      }
+                      if (d != null) await vm.setPromised(d);
                     },
             icon: const Icon(Icons.event),
-            label: Text('Elaboración: ${dateOnly(promised)}'),
+            label: Text('Elaboración: ${dateOnly(vm.promised)}'),
           ),
           OutlinedButton.icon(
             onPressed:
@@ -893,22 +838,10 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                         firstDate: DateTime.now(),
                         lastDate: DateTime.now().add(const Duration(days: 30)),
                       );
-                      if (d != null) {
-                        setState(
-                          () =>
-                              expires = DateTime(
-                                d.year,
-                                d.month,
-                                d.day,
-                                23,
-                                59,
-                              ),
-                        );
-                        await changedDraft();
-                      }
+                      if (d != null) await vm.setExpires(d);
                     },
             icon: const Icon(Icons.timer_outlined),
-            label: Text('Vigencia: ${dateOnly(expires)}'),
+            label: Text('Vigencia: ${dateOnly(vm.expires)}'),
           ),
           const SizedBox(height: 16),
           TaskButton(
@@ -919,43 +852,17 @@ class _QuoteEditorScreenState extends State<QuoteEditorScreen> {
                     ? null
                     : () async {
                       if (!form.currentState!.validate()) return;
-                      await save();
-                      final cents = parseMoney(total.text);
+                      await vm.save();
+                      final cents = parseMoney(vm.total);
                       if (!context.mounted) return;
                       if (!await confirm(
                         context,
                         'Enviar propuesta',
-                        'Total: ${money(cents)}\nElaboración: ${dateOnly(promised)}\n${conditions.text}',
+                        'Total: ${money(cents)}\nElaboración: ${dateOnly(vm.promised)}\n${vm.conditions}',
                       )) {
                         return;
                       }
-                      final queuedOperation = operation;
-                      setState(() => sending = true);
-                      try {
-                        await app.local!.enqueueQuote(
-                          app.owner!,
-                          {
-                            'id': id,
-                            'request_id': widget.request.id,
-                            'total_cents': cents,
-                            'deposit_cents': parseMoney(
-                              deposit.text,
-                              allowZero: true,
-                            ),
-                            'conditions': conditions.text.trim(),
-                            'promised_date': dateOnly(promised),
-                            'expires_at': expires.toUtc().toIso8601String(),
-                          },
-                          queuedOperation,
-                          widget.existing?.version ?? 0,
-                        );
-                        await app.synchronize();
-                      } finally {
-                        if (mounted) setState(() => sending = false);
-                      }
-                      final pending = (await app.local!.pending(
-                        app.owner!,
-                      )).any((item) => item['id'] == queuedOperation);
+                      final pending = await vm.submit();
                       app.changed();
                       if (context.mounted) {
                         message(
