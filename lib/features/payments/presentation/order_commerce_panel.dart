@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_state.dart';
@@ -6,6 +5,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/widgets/common.dart';
 import '../data/commerce_repository.dart';
 import '../domain/commerce.dart';
+import 'order_commerce_controller.dart';
 
 class OrderCommercePanel extends StatefulWidget {
   final OrderItem order;
@@ -17,6 +17,8 @@ class OrderCommercePanel extends StatefulWidget {
 
 class _OrderCommercePanelState extends State<OrderCommercePanel> {
   late CommerceGateway gateway;
+  OrderCommerceController get commerce =>
+      OrderCommerceController(widget.order, gateway);
   @override
   void initState() {
     super.initState();
@@ -27,13 +29,9 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
   }
 
   Future<void> _payment() async {
-    final o = widget.order;
-    final initial =
-        o.paidCents < o.depositCents
-            ? o.depositCents - o.paidCents
-            : o.balanceCents;
+    final c = commerce;
     final amount = TextEditingController(
-      text: (initial / 100).toStringAsFixed(2),
+      text: (c.initialPaymentCents / 100).toStringAsFixed(2),
     );
     final form = GlobalKey<FormState>();
     var approved = true;
@@ -75,16 +73,7 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                                 labelText: 'Importe de prueba',
                                 prefixText: 'S/ ',
                               ),
-                              validator: (value) {
-                                try {
-                                  final cents = parseMoney(value ?? '');
-                                  return cents > o.balanceCents
-                                      ? 'El importe supera el saldo pendiente'
-                                      : null;
-                                } catch (_) {
-                                  return 'Ingresa un importe válido';
-                                }
-                              },
+                              validator: c.validatePayment,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -113,12 +102,7 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                             icon: Icons.science_outlined,
                             action: () async {
                               if (!form.currentState!.validate()) return;
-                              await gateway.pay(
-                                o.id,
-                                parseMoney(amount.text),
-                                approved,
-                                o.version,
-                              );
+                              await c.pay(amount.text, approved);
                               if (sheet.mounted) Navigator.pop(sheet);
                               if (mounted) context.read<AppState>().changed();
                             },
@@ -135,11 +119,10 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
   }
 
   Future<void> _cancel() async {
-    final o = widget.order;
+    final c = commerce;
     final reason = TextEditingController(),
         retained = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
-    final maximum = math.min(o.paidCents, o.depositCents);
     try {
       await showModalBottomSheet<void>(
         context: context,
@@ -161,11 +144,11 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SectionTitle(
-                        o.status == 'confirmed'
+                        c.cancelsImmediately
                             ? 'Cancelar antes de producción'
                             : 'Proponer cancelación',
                         subtitle:
-                            o.status == 'confirmed'
+                            c.cancelsImmediately
                                 ? 'Se devolverá íntegramente lo pagado en la simulación. Esta acción cierra el pedido.'
                                 : 'El pedido no se cancela hasta que la otra parte acepte. La retención no puede superar el adelanto pagado.',
                       ),
@@ -176,13 +159,9 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                         decoration: const InputDecoration(
                           labelText: 'Motivo y propuesta de solución',
                         ),
-                        validator:
-                            (v) =>
-                                (v?.trim().length ?? 0) < 10
-                                    ? 'Explica el motivo con al menos 10 caracteres'
-                                    : null,
+                        validator: c.validateCancelReason,
                       ),
-                      if (o.status != 'confirmed')
+                      if (!c.cancelsImmediately)
                         TextFormField(
                           controller: retained,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -192,39 +171,18 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                             labelText: 'Retención propuesta (simulada)',
                             prefixText: 'S/ ',
                             helperText:
-                                'Máximo ${money(maximum)}. El resto se devuelve al aceptar.',
+                                'Máximo ${money(c.maxRetainedCents)}. El resto se devuelve al aceptar.',
                           ),
-                          validator: (v) {
-                            try {
-                              final value = parseMoney(
-                                v ?? '',
-                                allowZero: true,
-                              );
-                              return value > maximum
-                                  ? 'Supera la retención permitida'
-                                  : null;
-                            } catch (_) {
-                              return 'Ingresa 0 o un importe válido';
-                            }
-                          },
+                          validator: c.validateRetention,
                         ),
                       const SizedBox(height: 16),
                       TaskButton(
-                        o.status == 'confirmed'
+                        c.cancelsImmediately
                             ? 'Confirmar cancelación'
                             : 'Enviar propuesta',
                         action: () async {
                           if (!form.currentState!.validate()) return;
-                          final value =
-                              o.status == 'confirmed'
-                                  ? 0
-                                  : parseMoney(retained.text, allowZero: true);
-                          await gateway.cancel(
-                            o.id,
-                            reason.text,
-                            value,
-                            o.version,
-                          );
+                          await c.cancel(reason.text, retained.text);
                           if (sheet.mounted) Navigator.pop(sheet);
                           if (mounted) context.read<AppState>().changed();
                         },
@@ -290,7 +248,7 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
           ),
         DataView<CommerceLedger>(
           revision: app.revision,
-          load: () => gateway.ledger(o.id),
+          load: () => commerce.ledger(),
           builder: (ledger) {
             final pending = ledger.pending;
             return Column(
@@ -316,14 +274,14 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                         )) {
                           return;
                         }
-                        await gateway.resolve(pending.id, 'accepted');
+                        await commerce.resolve(pending.id, 'accepted');
                         app.changed();
                       },
                     ),
                     OutlinedButton(
                       onPressed: () async {
                         try {
-                          await gateway.resolve(pending.id, 'rejected');
+                          await commerce.resolve(pending.id, 'rejected');
                           app.changed();
                         } catch (e) {
                           if (context.mounted) message(context, e.toString());
@@ -335,13 +293,13 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
                     TaskButton(
                       'Retirar mi propuesta de cancelación',
                       action: () async {
-                        await gateway.resolve(pending.id, 'withdrawn');
+                        await commerce.resolve(pending.id, 'withdrawn');
                         app.changed();
                       },
                     ),
-                ] else if (!['delivered', 'cancelled'].contains(o.status)) ...[
+                ] else if (commerce.canCancel) ...[
                   const SizedBox(height: 16),
-                  if (!app.isBusiness && o.balanceCents > 0)
+                  if (commerce.canPay(isBusiness: app.isBusiness))
                     TaskButton(
                       'Registrar pago simulado',
                       icon: Icons.account_balance_wallet_outlined,
