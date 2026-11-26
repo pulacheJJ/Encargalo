@@ -6,6 +6,7 @@ import '../../../core/domain/models.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/offline_snapshots.dart';
 import '../../../core/network/query_cache.dart';
+import '../../../core/network/signed_urls.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
 import '../domain/request_lookup.dart';
@@ -170,8 +171,21 @@ class MarketRepository implements OrderActions, RequestLookup {
           'offset': offset,
         },
       )).map(Notice.fromJson).toList();
-  Future<String> imageUrl(Photo p) =>
-      cloud.storage.from('references').createSignedUrl(p.objectPath!, 300);
+  static const _photoLinkSeconds = 300;
+  late final _photoLinks = SignedUrlCache(
+    (path) => cloud.storage
+        .from('references')
+        .createSignedUrl(path, _photoLinkSeconds),
+    lifetime: const Duration(seconds: _photoLinkSeconds),
+  );
+
+  /// Private link to a stored photo. [refresh] asks for a new one, used when
+  /// the previous link expired before the image finished loading.
+  Future<String> imageUrl(Photo p, {bool refresh = false}) =>
+      _photoLinks.url(p.objectPath!, refresh: refresh);
+
+  /// Forgets every signed link (on sign-out); they are valid for one account.
+  void forgetPhotoLinks() => _photoLinks.clear();
   Future<void> upload(Photo photo, String owner, String request) async {
     await _assertAccount(owner);
     final path = '$owner/$request/${photo.id}.jpg';

@@ -377,6 +377,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> signOut() async {
     final uid = owner;
     repository?.invalidate();
+    repository?.forgetPhotoLinks();
     await prefs!.remove('active_user');
     // Saved copies of orders and quotes leave with the session.
     if (uid != null) await LocalSnapshotStore(local!).clearAccount(uid);
