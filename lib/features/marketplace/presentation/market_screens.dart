@@ -8,6 +8,7 @@ import '../../payments/presentation/order_commerce_panel.dart';
 import '../domain/quote_rules.dart';
 import 'order_controllers.dart';
 import 'quote_editor.dart';
+import 'request_actions.dart';
 
 Future<void> createRequest(BuildContext context) async {
   final app = context.read<AppState>();
@@ -254,6 +255,13 @@ class RequestDetailScreen extends StatefulWidget {
   State<RequestDetailScreen> createState() => _RequestDetailScreenState();
 }
 
+RequestActions requestActions(AppState app) => RequestActions(
+  app.repository!,
+  app.local!,
+  owner: app.owner!,
+  synchronize: app.synchronize,
+);
+
 class _RequestDetailScreenState extends State<RequestDetailScreen> {
   int refresh = 0;
   @override
@@ -410,45 +418,28 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                     if (!app.isBusiness && r.status == 'open') ...[
                       OutlinedButton.icon(
                         onPressed: () async {
-                          final qs = await app.repository!.quotes(
-                            request: r.id,
-                          );
+                          final prepared = await requestActions(
+                            app,
+                          ).prepareEdit(r);
                           if (!context.mounted) return;
-                          if (qs.isNotEmpty) {
+                          if (prepared.block == EditBlock.hasQuotes) {
                             message(
                               context,
                               'Ya hay cotizaciones. Se puede cancelar, pero no cambiar el acuerdo solicitado.',
                             );
                             return;
                           }
-                          final pending = await app.local!.pending(app.owner!);
-                          if (pending.any((o) => o['entity'] == r.id)) {
-                            if (context.mounted) {
-                              message(
-                                context,
-                                'Resuelva la operación pendiente antes de editar.',
-                              );
-                            }
+                          if (prepared.block == EditBlock.pendingOperation) {
+                            message(
+                              context,
+                              'Resuelva la operación pendiente antes de editar.',
+                            );
                             return;
                           }
-                          final d = await app.repository!.delivery(r.id);
-                          if (!context.mounted) return;
-                          final draft = RequestDraft(
-                            id: r.id,
-                            ownerId: r.ownerId,
-                            title: r.title,
-                            detail: r.detail,
-                            categoryId: r.categoryId,
-                            district: r.district,
-                            quantity: r.quantity,
-                            desiredDate: r.desiredDate,
-                            delivery: d,
-                            photos: r.photos,
-                            remoteVersion: r.version,
-                            locationCode: r.locationCode,
-                            specifications: r.specifications,
+                          await openPage(
+                            context,
+                            RequestEditorScreen(prepared.draft!),
                           );
-                          await openPage(context, RequestEditorScreen(draft));
                           setState(() => refresh++);
                         },
                         icon: const Icon(Icons.edit_outlined),
@@ -465,23 +456,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                           )) {
                             return;
                           }
-                          final d =
-                              await app.local!.draft(r.id, r.ownerId) ??
-                              RequestDraft(
-                                id: r.id,
-                                ownerId: r.ownerId,
-                                title: r.title,
-                                detail: r.detail,
-                                quantity: r.quantity,
-                                categoryId: r.categoryId,
-                                district: r.district,
-                                desiredDate: r.desiredDate,
-                                photos: r.photos,
-                                remoteVersion: r.version,
-                              );
-                          d.remoteVersion = r.version;
-                          await app.local!.enqueue(d, action: 'delete');
-                          await app.synchronize();
+                          await requestActions(app).cancel(r);
                           if (mounted) setState(() => refresh++);
                         },
                       ),

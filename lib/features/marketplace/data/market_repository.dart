@@ -7,8 +7,9 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/query_cache.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
+import '../domain/request_lookup.dart';
 
-class MarketRepository implements OrderActions {
+class MarketRepository implements OrderActions, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
   MarketRepository(this.api, this.cloud);
@@ -91,6 +92,7 @@ class MarketRepository implements OrderActions {
     return RequestItem.fromJson(rows.single);
   }
 
+  @override
   Future<Delivery?> delivery(String id) async {
     final rows = await _select(
       'request_delivery',
@@ -99,6 +101,7 @@ class MarketRepository implements OrderActions {
     return rows.isEmpty ? null : Delivery.fromJson(rows.single);
   }
 
+  @override
   Future<List<Quote>> quotes({String? request, int offset = 0}) async =>
       (await _select(
         'quotes',
