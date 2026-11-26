@@ -6,8 +6,9 @@ import '../../../core/domain/models.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/query_cache.dart';
 import '../../home/domain/home_overview.dart';
+import '../domain/order_actions.dart';
 
-class MarketRepository {
+class MarketRepository implements OrderActions {
   final ApiClient api;
   final SupabaseClient cloud;
   MarketRepository(this.api, this.cloud);
@@ -217,9 +218,11 @@ class MarketRepository {
     }, expectedSubject: d.ownerId);
   }
 
+  @override
   Future<OrderItem> accept(String quote, String op) async => OrderItem.fromJson(
     await api.rpcRecord('accept_quote', {'p_quote': quote, 'p_operation': op}),
   );
+  @override
   Future<void> transition(OrderItem o, String status, String op) =>
       api.rpc('transition_order', {
         'p_order': o.id,

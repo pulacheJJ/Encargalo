@@ -308,6 +308,9 @@ class OrderItem {
       paidCents = (j['paid_cents'] as num?)?.toInt() ?? 0,
       paymentsRequired = j['payments_required'] ?? false;
   int get balanceCents => status == 'cancelled' ? 0 : totalCents - paidCents;
+  bool isOverdue(DateTime now) =>
+      dateOnly(promisedDate).compareTo(dateOnly(now)) < 0 &&
+      !['delivered', 'cancelled'].contains(status);
   String? advanceBlockReason(bool business) {
     if (!paymentsRequired) return null;
     if (business && status == 'confirmed' && paidCents < depositCents) {

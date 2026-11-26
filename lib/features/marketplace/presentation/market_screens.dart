@@ -6,6 +6,7 @@ import '../../../core/widgets/common.dart';
 import '../../requests/presentation/request_editor_screen.dart';
 import '../../payments/presentation/order_commerce_panel.dart';
 import '../domain/quote_rules.dart';
+import 'order_controllers.dart';
 import 'quote_editor.dart';
 
 Future<void> createRequest(BuildContext context) async {
@@ -511,7 +512,13 @@ class QuoteComparison extends StatefulWidget {
 
 class _QuoteComparisonState extends State<QuoteComparison> {
   int offset = 0, refresh = 0;
-  final operation = uuid.v4();
+  late final QuoteAcceptor acceptor;
+  @override
+  void initState() {
+    super.initState();
+    acceptor = QuoteAcceptor(context.read<AppState>().repository!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -574,13 +581,12 @@ class _QuoteComparisonState extends State<QuoteComparison> {
                           const SizedBox(height: 8),
                           Text(q.conditions),
                           StatusChip(q.status),
-                          if (q.status == 'sent' &&
-                              widget.request.status == 'open')
+                          if (acceptor.canOffer(q, widget.request))
                             TaskButton(
                               'Aceptar cotización',
                               icon: Icons.handshake_outlined,
                               action:
-                                  q.expiresAt.isBefore(DateTime.now())
+                                  acceptor.isExpired(q, DateTime.now())
                                       ? null
                                       : () async {
                                         if (!await confirm(
@@ -590,8 +596,7 @@ class _QuoteComparisonState extends State<QuoteComparison> {
                                         )) {
                                           return;
                                         }
-                                        final order = await app.repository!
-                                            .accept(q.id, operation);
+                                        final order = await acceptor.accept(q);
                                         app.changed();
                                         if (context.mounted) {
                                           await openPage(
@@ -1103,7 +1108,13 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   int refresh = 0;
-  final operations = <String, String>{};
+  late final OrderTracker tracker;
+  @override
+  void initState() {
+    super.initState();
+    tracker = OrderTracker(context.read<AppState>().repository!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -1128,11 +1139,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     Text('Fecha acordada: ${dateOnly(o.promisedDate)}'),
-                    if (dateOnly(
-                              o.promisedDate,
-                            ).compareTo(dateOnly(DateTime.now())) <
-                            0 &&
-                        !['delivered', 'cancelled'].contains(o.status))
+                    if (o.isOverdue(DateTime.now()))
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text(
@@ -1247,15 +1254,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                   )) {
                                     return;
                                   }
-                                  await app.repository!.transition(
-                                    o,
-                                    next,
-                                    operations.putIfAbsent(
-                                      next,
-                                      () => uuid.v4(),
-                                    ),
-                                  );
-                                  operations.remove(next);
+                                  await tracker.advance(o, next);
                                   if (mounted) setState(() => refresh++);
                                   app.changed();
                                 },
