@@ -1,9 +1,12 @@
-name: CI
+name: Integración continua
 
 on:
   push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,37 +14,38 @@ concurrency:
 
 jobs:
   flutter:
-    name: Analyze and test (Flutter)
+    name: Flutter 3.29.3 · análisis y pruebas
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # sqflite_common_ffi loads the system SQLite library.
-      - name: Install SQLite
-        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
-      # Same Flutter the project was built with (see README).
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.29.3
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test --reporter expanded
+      - name: Dependencias del sistema (SQLite)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+      - name: Dependencias de Dart y Flutter
+        run: flutter pub get
+      - name: Análisis estático
+        run: flutter analyze
+      - name: Pruebas unitarias y de widgets
+        run: flutter test --reporter expanded
 
   backend:
-    name: PostgreSQL rules and geocode (Node)
+    name: PostgreSQL aislado (pglite)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend-tests
     steps:
       - uses: actions/checkout@v4
-      # geocode.test.mjs imports a .ts module; Node strips the types natively
-      # from 22.18 on, so older Node versions cannot run it.
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
           cache-dependency-path: backend-tests/package-lock.json
-      - run: npm ci
-      - run: npm test
+      - name: Dependencias
+        run: npm ci
+      - name: Reglas y seguridad en PostgreSQL
+        run: npm test
