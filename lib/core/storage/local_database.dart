@@ -346,6 +346,12 @@ class LocalDatabase {
         'payload': value,
         'expires': DateTime.now().add(duration).millisecondsSinceEpoch,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Deletes every cached entry whose key starts with [prefix].
+  Future<void> deleteCached(String prefix) => db.delete(
+    'cache',
+    where: 'substr(key,1,?)=?',
+    whereArgs: [prefix.length, prefix],
+  );
   Future<String> operationFor(String key) => db.transaction((tx) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final rows = await tx.query(
