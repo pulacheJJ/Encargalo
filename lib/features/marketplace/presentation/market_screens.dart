@@ -5,6 +5,7 @@ import '../../../app/app_state.dart';
 import '../../../core/widgets/common.dart';
 import '../../requests/presentation/request_editor_screen.dart';
 import '../../payments/presentation/order_commerce_panel.dart';
+import '../domain/order_reads.dart';
 import '../domain/quote_rules.dart';
 import 'order_controllers.dart';
 import 'quote_editor.dart';
@@ -954,8 +955,14 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  String? status;
-  int offset = 0, refresh = 0;
+  int refresh = 0;
+  late final OrderBrowser browser;
+  @override
+  void initState() {
+    super.initState();
+    browser = OrderBrowser(context.read<AppState>().repository!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -972,11 +979,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
           children: [
             ChoiceChip(
               label: const Text('Todos'),
-              selected: status == null,
+              selected: browser.status == null,
               onSelected:
                   (_) => setState(() {
-                    status = null;
-                    offset = 0;
+                    browser.filter(null);
                     refresh++;
                   }),
             ),
@@ -989,11 +995,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ])
               ChoiceChip(
                 label: Text(statusLabel(s)),
-                selected: status == s,
+                selected: browser.status == s,
                 onSelected:
                     (_) => setState(() {
-                      status = s;
-                      offset = 0;
+                      browser.filter(s);
                       refresh++;
                     }),
               ),
@@ -1002,12 +1007,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         const SizedBox(height: 16),
         DataView<List<OrderItem>>(
           revision: app.revision + refresh,
-          load:
-              () => app.repository!.orders(
-                business: app.isBusiness,
-                status: status,
-                offset: offset,
-              ),
+          load: () => browser.load(business: app.isBusiness),
           builder:
               (items) => Column(
                 children: [
@@ -1022,21 +1022,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     children: [
                       TextButton(
                         onPressed:
-                            offset == 0
+                            !browser.page.hasPrevious
                                 ? null
                                 : () => setState(() {
-                                  offset -= 30;
+                                  browser.page.previous();
                                   refresh++;
                                 }),
                         child: const Text('Anterior'),
                       ),
-                      Text('Página ${offset ~/ 30 + 1}'),
+                      Text('Página ${browser.page.number}'),
                       TextButton(
                         onPressed:
-                            items.length < 30
+                            !browser.page.hasNext(items.length)
                                 ? null
                                 : () => setState(() {
-                                  offset += 30;
+                                  browser.page.next();
                                   refresh++;
                                 }),
                         child: const Text('Siguiente'),
@@ -1087,10 +1087,13 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   int refresh = 0;
   late final OrderTracker tracker;
+  late final OrderViewer viewer;
   @override
   void initState() {
     super.initState();
-    tracker = OrderTracker(context.read<AppState>().repository!);
+    final repository = context.read<AppState>().repository!;
+    tracker = OrderTracker(repository);
+    viewer = OrderViewer(repository, widget.id);
   }
 
   @override
@@ -1103,7 +1106,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           const OfflineNotice(),
           DataView<OrderItem>(
             revision: app.revision + refresh,
-            load: () => app.repository!.order(widget.id),
+            load: viewer.load,
             builder:
                 (o) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1128,13 +1131,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     const SectionTitle('Acuerdo confirmado'),
                     Text(o.conditions),
                     if (o.status != 'cancelled')
-                      DataView<Json>(
+                      DataView<OrderContact>(
                         revision: app.revision,
-                        load:
-                            () => app.repository!.api.rpcRecord(
-                              'order_contact',
-                              {'p_order': o.id},
-                            ),
+                        load: viewer.contact,
                         builder:
                             (contact) => Card(
                               child: Padding(
@@ -1151,14 +1150,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                             context,
                                           ).textTheme.titleSmall,
                                     ),
-                                    if ((contact['contact_name'] ?? '')
-                                        .toString()
-                                        .isNotEmpty)
-                                      Text(contact['contact_name']),
-                                    if ((contact['phone'] ?? '')
-                                        .toString()
-                                        .isNotEmpty)
-                                      SelectableText(contact['phone'])
+                                    if (contact.name.isNotEmpty)
+                                      Text(contact.name),
+                                    if (contact.phone.isNotEmpty)
+                                      SelectableText(contact.phone)
                                     else
                                       const Text(
                                         'La otra parte aún no agregó teléfono.',
@@ -1179,7 +1174,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                     DataView<List<Json>>(
                       revision: app.revision + refresh,
-                      load: () => app.repository!.history(o.id),
+                      load: viewer.history,
                       builder:
                           (events) => Column(
                             children: [
