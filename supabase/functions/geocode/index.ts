@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { resolveDistrict } from './resolve.ts';
 // No es un geocodificador genérico: solo consultas manuales de distritos de Piura.
-const districts = ['Piura','Castilla','Catacaos','Veintiséis de Octubre','La Arena','La Unión','Cura Mori','El Tallán','Las Lomas','Tambogrande'];
-const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 Deno.serve(async (req) => {
  if (req.method !== 'GET') return new Response('Método no permitido', { status: 405 });
  const auth = req.headers.get('Authorization') ?? '';
@@ -9,10 +8,12 @@ Deno.serve(async (req) => {
  const client = createClient(base, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
  const { data: user, error: authError } = await client.auth.getUser();
  if (authError || !user.user) return Response.json({ error: 'Sesión requerida' }, { status: 401 });
- const input = new URL(req.url).searchParams.get('q') ?? '';
- const district = districts.find(d => normalize(input) === normalize(`${d}, Piura, Perú`));
- if (!district) return Response.json({ error: 'La búsqueda admite únicamente un distrito de Piura, no direcciones privadas.' }, { status: 400 });
- const query = `${district}, Piura, Perú`;
+ const params = new URL(req.url).searchParams;
+ const { data: catalog, error: catalogError } = await client.from('locations').select('code,province,district').eq('region', 'Piura');
+ if (catalogError || !catalog?.length) return Response.json({ error: 'Buscador no disponible' }, { status: 503 });
+ const resolved = resolveDistrict(catalog, { code: params.get('code'), q: params.get('q') });
+ if (!resolved.ok) return Response.json({ error: resolved.error }, { status: resolved.status });
+ const query = resolved.query;
  const db = createClient(base, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
  const { data: reservation, error } = await db.rpc('geocode_reserve', { p_query: query });
  if (error) return Response.json({ error: 'Buscador no disponible' }, { status: 503 });

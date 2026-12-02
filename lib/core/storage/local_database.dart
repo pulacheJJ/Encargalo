@@ -232,8 +232,10 @@ class LocalDatabase {
       );
       if (operation['action'] == 'quote') {
         final payload = jsonDecode(operation['payload'] as String) as Json;
-        final key =
-            'quote-draft:${operation['owner']}:${payload['data']['request_id']}';
+        final key = quoteDraftKey(
+          operation['owner'] as String,
+          payload['data']['request_id'] as String,
+        );
         final cacheRows = await tx.query(
           'cache',
           where: 'key=?',
@@ -344,6 +346,12 @@ class LocalDatabase {
         'payload': value,
         'expires': DateTime.now().add(duration).millisecondsSinceEpoch,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Deletes every cached entry whose key starts with [prefix].
+  Future<void> deleteCached(String prefix) => db.delete(
+    'cache',
+    where: 'substr(key,1,?)=?',
+    whereArgs: [prefix.length, prefix],
+  );
   Future<String> operationFor(String key) => db.transaction((tx) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final rows = await tx.query(

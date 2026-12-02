@@ -33,11 +33,11 @@ before(async()=>{
  await db.exec(sql);
   await db.exec(await readFile(new URL('../supabase/migrations/202611230002_geocoding.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202611240001_business_conflicts.sql',import.meta.url),'utf8'));
-  for(const migration of ['202611240002_commerce.sql','202611240003_profiles_locations.sql','202611240004_contact_location_guards.sql']){
+  for(const migration of ['202611240002_commerce.sql','202611240003_profiles_locations.sql','202611240004_contact_location_guards.sql','202611250001_location_by_code.sql']){
     const source=(await readFile(new URL(`../supabase/migrations/${migration}`,import.meta.url),'utf8')).replace(/alter publication supabase_realtime[^;]+;/g,'');
     try{await db.exec(source);}catch(e){console.error('Migration diagnostic',migration,{position:e.position,internalPosition:e.internalPosition,internalQuery:e.internalQuery,where:e.where});throw e;}
   }
-  await db.exec("insert into public.locations values('200101','Piura','Piura','Piura'),('200104','Piura','Piura','Castilla'),('150101','Lima','Lima','Lima')");
+  await db.exec("insert into public.locations values('200101','Piura','Piura','Piura'),('200104','Piura','Piura','Castilla'),('200406','Piura','Morropón','Salitral'),('200608','Piura','Sullana','Salitral'),('150101','Lima','Lima','Lima')");
  for(const [id,role,name] of [[ids.client,'cliente','Cliente'],[ids.biz,'negocio','Taller Uno'],[ids.other,'cliente','Ajeno'],[ids.biz2,'negocio','Taller Dos']]) {
   await db.query('insert into auth.users values($1,$2)',[id,{role,name}]);
  }
@@ -220,6 +220,20 @@ test('Perfil completo y ubigeo: campos privados, validacion y resumen por identi
   const summary=(await rpc('select public.home_overview() as data'))[0].data;
   assert.ok(summary.requests_count>=0);assert.ok(summary.orders.every(o=>o.client_id===ids.client));
   await actor(ids.other);assert.equal((await rpc('select * from public.profile_contacts where owner_id=$1',[ids.client])).length,0);
+});
+test('Distritos homónimos: publicar por código conserva el distrito y la provincia elegidos',async()=>{
+  await actor(ids.client);
+  for(const code of ['200406','200608']){
+    const id=crypto.randomUUID();
+    const published=(await rpc('select (public.publish_request_v2($1,$2,0)).*',[{...request,id,district:'Salitral',location_code:code,specifications:{}},crypto.randomUUID()]))[0];
+    assert.equal(published.location_code,code);assert.equal(published.district,'Salitral');
+    const stored=(await rpc('select location_code,district from public.requests where id=$1',[id]))[0];
+    assert.deepEqual(stored,{location_code:code,district:'Salitral'});
+  }
+  // La ruta legada solo conoce el nombre, así que un nombre ambiguo sigue rechazado.
+  await assert.rejects(rpc('select public.publish_request($1,$2,0)',[{...request,id:crypto.randomUUID(),district:'Salitral'},crypto.randomUUID()]));
+  // La pista de código no puede forzar un distrito de otro nombre.
+  await assert.rejects(rpc('select public.publish_request_v2($1,$2,0)',[{...request,id:crypto.randomUUID(),district:'Castilla',location_code:'999999',specifications:{}},crypto.randomUUID()]));
 });
 test('Ubigeo legado no acepta distritos inventados ni accesos ajenos al contacto',async()=>{
   await actor(ids.client);

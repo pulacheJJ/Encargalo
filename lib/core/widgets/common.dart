@@ -85,6 +85,38 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
+/// Tells the user that the lists below come from a saved copy.
+class OfflineNotice extends StatelessWidget {
+  const OfflineNotice({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final at = context.watch<AppState>().snapshotAt;
+    if (at == null) return const SizedBox.shrink();
+    final local = at.toLocal();
+    final time =
+        '${dateOnly(local)} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Sin conexión: se muestran datos guardados el $time. Se actualizarán al volver la conexión.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   final String title, body;
   final IconData icon;
@@ -291,6 +323,9 @@ class PhotoView extends StatefulWidget {
 
 class _PhotoViewState extends State<PhotoView> {
   Future<String>? url;
+  // The first failure renews the private link once on its own; after that the
+  // user decides with the retry button.
+  bool _renewedOnce = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -302,6 +337,7 @@ class _PhotoViewState extends State<PhotoView> {
     super.didUpdateWidget(old);
     if (old.photo.objectPath != widget.photo.objectPath) {
       url = null;
+      _renewedOnce = false;
       _url();
     }
   }
@@ -312,12 +348,43 @@ class _PhotoViewState extends State<PhotoView> {
     }
   }
 
+  void _renew() {
+    if (!mounted || widget.photo.objectPath == null) return;
+    final fresh = context.read<AppState>().repository!.imageUrl(
+      widget.photo,
+      refresh: true,
+    );
+    setState(() {
+      url = fresh;
+    });
+  }
+
+  void _renewOnFailure() {
+    if (_renewedOnce) return;
+    _renewedOnce = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _renew());
+  }
+
   Widget image() {
     final p = widget.photo;
+    final cloudPhoto = p.objectPath != null;
     final error = Container(
       height: widget.height,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      child: const Center(child: Icon(Icons.broken_image_outlined, size: 32)),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.broken_image_outlined, size: 32),
+            if (cloudPhoto)
+              TextButton.icon(
+                onPressed: _renew,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+          ],
+        ),
+      ),
     );
     if (p.localPath != null && File(p.localPath!).existsSync()) {
       return Image.file(
@@ -341,7 +408,10 @@ class _PhotoViewState extends State<PhotoView> {
                       width: double.infinity,
                       fit: BoxFit.cover,
                       cacheWidth: widget.zoom ? 500 : 1600,
-                      errorBuilder: (_, _, _) => error,
+                      errorBuilder: (_, _, _) {
+                        _renewOnFailure();
+                        return error;
+                      },
                     )
                     : s.hasError
                     ? error

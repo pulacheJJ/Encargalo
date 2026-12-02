@@ -3,6 +3,11 @@ import 'package:uuid/uuid.dart';
 typedef Json = Map<String, dynamic>;
 const uuid = Uuid();
 String dateOnly(DateTime date) => date.toIso8601String().substring(0, 10);
+
+/// Local cache key of the unsent quote draft. The offline queue clears the
+/// same key when the cloud confirms the quote, so both must use this function.
+String quoteDraftKey(String owner, String requestId) =>
+    'quote-draft:$owner:$requestId';
 String money(int cents) =>
     'S/ ${(cents ~/ 100)}.${(cents % 100).toString().padLeft(2, '0')}';
 int parseMoney(String input, {bool allowZero = false}) {
@@ -303,6 +308,9 @@ class OrderItem {
       paidCents = (j['paid_cents'] as num?)?.toInt() ?? 0,
       paymentsRequired = j['payments_required'] ?? false;
   int get balanceCents => status == 'cancelled' ? 0 : totalCents - paidCents;
+  bool isOverdue(DateTime now) =>
+      dateOnly(promisedDate).compareTo(dateOnly(now)) < 0 &&
+      !['delivered', 'cancelled'].contains(status);
   String? advanceBlockReason(bool business) {
     if (!paymentsRequired) return null;
     if (business && status == 'confirmed' && paidCents < depositCents) {

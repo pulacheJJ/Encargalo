@@ -4,19 +4,43 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/offline_snapshots.dart';
 import '../../../core/network/query_cache.dart';
+import '../../../core/network/signed_urls.dart';
+import 'photo_storage.dart';
 import '../../home/domain/home_overview.dart';
+import '../domain/order_actions.dart';
+import '../domain/request_lookup.dart';
 
-class MarketRepository {
+class MarketRepository implements OrderActions, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
-  MarketRepository(this.api, this.cloud);
+  /// Last successful reads of these tables are kept so they can be consulted
+  /// without a connection. Requests and the home overview are not covered.
+  final OfflineSnapshots? snapshots;
+  final PhotoStorage storage;
+  MarketRepository(
+    this.api,
+    this.cloud, {
+    this.snapshots,
+    PhotoStorage? storage,
+  }) : storage = storage ?? SupabasePhotoStorage(cloud);
+  static const _offlineTables = {'orders', 'quotes', 'profiles'};
   final _queries = QueryCache();
   void invalidate() => _queries.invalidate();
-  Future<List<Json>> _select(String table, {Json? query}) => _queries.get(
-    '$userId:$table:${jsonEncode(query)}',
-    () => api.select(table, query: query),
-  );
+  Future<List<Json>> _select(String table, {Json? query}) {
+    // The account id is read now, so the copy belongs to the account that
+    // asked even if another one signs in before the answer arrives.
+    final key = '$userId:$table:${jsonEncode(query)}';
+    final saved = snapshots;
+    return _queries.get(
+      key,
+      () =>
+          saved != null && _offlineTables.contains(table)
+              ? saved.select(key, () => api.select(table, query: query))
+              : api.select(table, query: query),
+    );
+  }
   Future<HomeOverview> overview() => _queries.get(
     '$userId:home',
     () async => HomeOverview.fromJson(await api.rpcRecord('home_overview', {})),
@@ -90,6 +114,7 @@ class MarketRepository {
     return RequestItem.fromJson(rows.single);
   }
 
+  @override
   Future<Delivery?> delivery(String id) async {
     final rows = await _select(
       'request_delivery',
@@ -98,6 +123,7 @@ class MarketRepository {
     return rows.isEmpty ? null : Delivery.fromJson(rows.single);
   }
 
+  @override
   Future<List<Quote>> quotes({String? request, int offset = 0}) async =>
       (await _select(
         'quotes',
@@ -135,10 +161,13 @@ class MarketRepository {
     return OrderItem.fromJson(rows.single);
   }
 
-  Future<List<Json>> history(String order) => api.select(
-    'order_history',
-    query: {'order_id': 'eq.$order', 'order': 'created_at.asc', 'limit': 10},
-  );
+  Future<List<Json>> history(String order) {
+    Future<List<Json>> load() => api.select(
+      'order_history',
+      query: {'order_id': 'eq.$order', 'order': 'created_at.asc', 'limit': 10},
+    );
+    return snapshots?.select('$userId:order_history:$order', load) ?? load();
+  }
   Future<List<Notice>> notifications({int offset = 0}) async =>
       (await api.select(
         'notifications',
@@ -149,8 +178,21 @@ class MarketRepository {
           'offset': offset,
         },
       )).map(Notice.fromJson).toList();
-  Future<String> imageUrl(Photo p) =>
-      cloud.storage.from('references').createSignedUrl(p.objectPath!, 300);
+  static const _photoLinkSeconds = 300;
+  late final _photoLinks = SignedUrlCache(
+    (path) => cloud.storage
+        .from('references')
+        .createSignedUrl(path, _photoLinkSeconds),
+    lifetime: const Duration(seconds: _photoLinkSeconds),
+  );
+
+  /// Private link to a stored photo. [refresh] asks for a new one, used when
+  /// the previous link expired before the image finished loading.
+  Future<String> imageUrl(Photo p, {bool refresh = false}) =>
+      _photoLinks.url(p.objectPath!, refresh: refresh);
+
+  /// Forgets every signed link (on sign-out); they are valid for one account.
+  void forgetPhotoLinks() => _photoLinks.clear();
   Future<void> upload(Photo photo, String owner, String request) async {
     await _assertAccount(owner);
     final path = '$owner/$request/${photo.id}.jpg';
@@ -161,16 +203,7 @@ class MarketRepository {
       );
     }
     try {
-      await cloud.storage
-          .from('references')
-          .upload(
-            path,
-            File(photo.localPath!),
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: false,
-            ),
-          );
+      await storage.upload(path, File(photo.localPath!));
     } on StorageException catch (e) {
       // Una subida confirmada cuya respuesta se perdió se recupera sin sobreescribirla.
       if (e.statusCode != '409' &&
@@ -178,8 +211,7 @@ class MarketRepository {
           e.error != 'Duplicate') {
         rethrow;
       }
-      final object = await cloud.storage.from('references').info(path);
-      if ((object.size ?? object.metadata?['size']) != photo.bytes) {
+      if (await storage.size(path) != photo.bytes) {
         throw ApiFailure(
           'La foto remota no coincide. Se conservará la copia local.',
         );
@@ -217,9 +249,11 @@ class MarketRepository {
     }, expectedSubject: d.ownerId);
   }
 
+  @override
   Future<OrderItem> accept(String quote, String op) async => OrderItem.fromJson(
     await api.rpcRecord('accept_quote', {'p_quote': quote, 'p_operation': op}),
   );
+  @override
   Future<void> transition(OrderItem o, String status, String op) =>
       api.rpc('transition_order', {
         'p_order': o.id,

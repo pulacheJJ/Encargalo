@@ -181,14 +181,16 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
     if (!mounted) return;
     final app = context.read<AppState>();
     final query = '${district.text.trim()}, Piura, Perú';
-    final key = 'geocode:$query';
+    // The ubigeo code disambiguates same-name districts (e.g. Salitral).
+    final code = vm.draft.locationCode;
+    final key = 'geocode:${code ?? query}';
     final cached = await app.local!.cached(key);
     final result =
         cached == null
             ? await app.repository!.api.send(
               'GET',
               'functions/v1/geocode',
-              query: {'q': query},
+              query: {'q': query, if (code != null) 'code': code},
             )
             : jsonDecode(cached);
     if (cached == null) {
