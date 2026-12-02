@@ -10,9 +10,11 @@ import '../../../core/network/signed_urls.dart';
 import 'photo_storage.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
+import '../domain/order_reads.dart';
+import '../domain/quote_reads.dart';
 import '../domain/request_lookup.dart';
 
-class MarketRepository implements OrderActions, RequestLookup {
+class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
   /// Last successful reads of these tables are kept so they can be consulted
@@ -58,6 +60,7 @@ class MarketRepository implements OrderActions, RequestLookup {
   }
 
   String get userId => cloud.auth.currentUser!.id;
+  @override
   Future<Profile> profile([String? id]) async => Profile.fromJson(
     (await _select(
       'profiles',
@@ -135,6 +138,7 @@ class MarketRepository implements OrderActions, RequestLookup {
           'offset': offset,
         },
       )).map(Quote.fromJson).toList();
+  @override
   Future<List<OrderItem>> orders({
     required bool business,
     String? status,
@@ -150,6 +154,7 @@ class MarketRepository implements OrderActions, RequestLookup {
           'offset': offset,
         },
       )).map(OrderItem.fromJson).toList();
+  @override
   Future<OrderItem> order(String id) async {
     final rows = await _select('orders', query: {'id': 'eq.$id', 'limit': 1});
     if (rows.isEmpty) {
@@ -161,6 +166,13 @@ class MarketRepository implements OrderActions, RequestLookup {
     return OrderItem.fromJson(rows.single);
   }
 
+  @override
+  Future<OrderContact> orderContact(String order) async =>
+      OrderContact.fromJson(
+        await api.rpcRecord('order_contact', {'p_order': order}),
+      );
+
+  @override
   Future<List<Json>> history(String order) {
     Future<List<Json>> load() => api.select(
       'order_history',
