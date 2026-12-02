@@ -11,9 +11,10 @@ import 'photo_storage.dart';
 import '../../home/domain/home_overview.dart';
 import '../domain/order_actions.dart';
 import '../domain/order_reads.dart';
+import '../domain/quote_reads.dart';
 import '../domain/request_lookup.dart';
 
-class MarketRepository implements OrderActions, OrderReads, RequestLookup {
+class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
   /// Last successful reads of these tables are kept so they can be consulted
@@ -59,6 +60,7 @@ class MarketRepository implements OrderActions, OrderReads, RequestLookup {
   }
 
   String get userId => cloud.auth.currentUser!.id;
+  @override
   Future<Profile> profile([String? id]) async => Profile.fromJson(
     (await _select(
       'profiles',

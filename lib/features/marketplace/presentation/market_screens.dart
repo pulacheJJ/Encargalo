@@ -8,6 +8,7 @@ import '../../payments/presentation/order_commerce_panel.dart';
 import '../domain/order_reads.dart';
 import '../domain/quote_rules.dart';
 import 'order_controllers.dart';
+import 'quote_browser.dart';
 import 'quote_editor.dart';
 import 'request_actions.dart';
 
@@ -396,7 +397,11 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                     if (app.isBusiness && r.status == 'open')
                       DataView<List<Quote>>(
                         revision: app.revision + refresh,
-                        load: () => app.repository!.quotes(request: r.id),
+                        load:
+                            QuoteBrowser(
+                              app.repository!,
+                              requestId: r.id,
+                            ).load,
                         builder:
                             (quotes) => TaskButton(
                               quotes.isEmpty
@@ -487,12 +492,15 @@ class QuoteComparison extends StatefulWidget {
 }
 
 class _QuoteComparisonState extends State<QuoteComparison> {
-  int offset = 0, refresh = 0;
+  int refresh = 0;
   late final QuoteAcceptor acceptor;
+  late final QuoteBrowser browser;
   @override
   void initState() {
     super.initState();
-    acceptor = QuoteAcceptor(context.read<AppState>().repository!);
+    final repository = context.read<AppState>().repository!;
+    acceptor = QuoteAcceptor(repository);
+    browser = QuoteBrowser(repository, requestId: widget.request.id);
   }
 
   @override
@@ -500,11 +508,7 @@ class _QuoteComparisonState extends State<QuoteComparison> {
     final app = context.watch<AppState>();
     return DataView<List<Quote>>(
       revision: app.revision + refresh,
-      load:
-          () => app.repository!.quotes(
-            request: widget.request.id,
-            offset: offset,
-          ),
+      load: browser.load,
       builder:
           (quotes) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -526,7 +530,7 @@ class _QuoteComparisonState extends State<QuoteComparison> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           DataView<Profile>(
-                            load: () => app.repository!.profile(q.businessId),
+                            load: () => browser.business(q.businessId),
                             builder:
                                 (business) => ListTile(
                                   contentPadding: EdgeInsets.zero,
@@ -593,21 +597,21 @@ class _QuoteComparisonState extends State<QuoteComparison> {
                 children: [
                   TextButton(
                     onPressed:
-                        offset == 0
+                        !browser.page.hasPrevious
                             ? null
                             : () => setState(() {
-                              offset -= 30;
+                              browser.page.previous();
                               refresh++;
                             }),
                     child: const Text('Anterior'),
                   ),
-                  Text('Página ${offset ~/ 30 + 1}'),
+                  Text('Página ${browser.page.number}'),
                   TextButton(
                     onPressed:
-                        quotes.length < 30
+                        !browser.page.hasNext(quotes.length)
                             ? null
                             : () => setState(() {
-                              offset += 30;
+                              browser.page.next();
                               refresh++;
                             }),
                     child: const Text('Siguiente'),
@@ -873,7 +877,14 @@ class BusinessQuotesScreen extends StatefulWidget {
 }
 
 class _BusinessQuotesScreenState extends State<BusinessQuotesScreen> {
-  int offset = 0, refresh = 0;
+  int refresh = 0;
+  late final QuoteBrowser browser;
+  @override
+  void initState() {
+    super.initState();
+    browser = QuoteBrowser(context.read<AppState>().repository!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -886,7 +897,7 @@ class _BusinessQuotesScreenState extends State<BusinessQuotesScreen> {
         ),
         DataView<List<Quote>>(
           revision: app.revision + refresh,
-          load: () => app.repository!.quotes(offset: offset),
+          load: browser.load,
           builder:
               (items) => Column(
                 children: [
@@ -919,21 +930,21 @@ class _BusinessQuotesScreenState extends State<BusinessQuotesScreen> {
                     children: [
                       TextButton(
                         onPressed:
-                            offset == 0
+                            !browser.page.hasPrevious
                                 ? null
                                 : () => setState(() {
-                                  offset -= 30;
+                                  browser.page.previous();
                                   refresh++;
                                 }),
                         child: const Text('Anterior'),
                       ),
-                      Text('Página ${offset ~/ 30 + 1}'),
+                      Text('Página ${browser.page.number}'),
                       TextButton(
                         onPressed:
-                            items.length < 30
+                            !browser.page.hasNext(items.length)
                                 ? null
                                 : () => setState(() {
-                                  offset += 30;
+                                  browser.page.next();
                                   refresh++;
                                 }),
                         child: const Text('Siguiente'),

@@ -80,7 +80,11 @@ void main() {
     }
   }
 
-  Future<void> mount(WidgetTester tester, Widget screen) async {
+  Future<void> mount(
+    WidgetTester tester,
+    Widget screen, {
+    String role = 'cliente',
+  }) async {
     tester.view.physicalSize = const Size(1000, 20000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -101,7 +105,7 @@ void main() {
           ..loading = false
           ..profile = Profile.fromJson({
             'id': 'client',
-            'role': 'cliente',
+            'role': role,
             'name': 'Ana',
             'district': 'Castilla',
             'description': '',
@@ -203,6 +207,28 @@ void main() {
     await tester.pump();
     await settle(tester);
     expect(find.text('Página 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('El negocio ve si ya cotizó la solicitud', (tester) async {
+    answers['requests'] = [
+      {
+        'id': 'r1',
+        'owner_id': 'other',
+        'title': '30 polos',
+        'detail': 'Polos',
+        'category_id': 'estampado',
+        'district': 'Castilla',
+        'status': 'open',
+        'quantity': 30,
+        'version': 1,
+        'desired_date': '2099-12-01',
+      },
+    ];
+    answers['quotes'] = [_quote(1)];
+    await mount(tester, const RequestDetailScreen('r1'), role: 'negocio');
+    expect(reads('quotes').single.queryParameters['request_id'], 'eq.r1');
+    expect(find.text('Revisar mi cotización'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
