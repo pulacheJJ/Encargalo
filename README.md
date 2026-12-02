@@ -39,7 +39,7 @@ Proyecto del curso **Tecnología y Desarrollo Móvil**. Docente: **Taype Cruzado
 | Comparar cotizaciones y aceptar una propuesta. | Actualizar el avance de sus pedidos. |
 | Consultar pedidos, avisos e historial. | Consultar cotizaciones, pedidos y avisos. |
 
-La aplicación también incluye borradores locales, una cola de envíos pendientes, notificaciones push y registro de pagos y cancelaciones **simulados**. Los pagos sirven para representar adelanto, saldo, rechazo y devolución; no se transfiere dinero ni se conecta una billetera o tarjeta.
+La aplicación también incluye borradores locales, consulta sin conexión de pedidos y cotizaciones previamente descargados, una cola de envíos pendientes, notificaciones push y registro de pagos y cancelaciones **simulados**. Los pagos sirven para representar adelanto, saldo, rechazo y devolución; no se transfiere dinero ni se conecta una billetera o tarjeta.
 
 ## Capturas de la aplicación
 
@@ -65,6 +65,8 @@ la procedencia de cada archivo y los resultados están en el
 2. En Android, abre el archivo y concede a la aplicación desde la que lo abriste el permiso para instalar aplicaciones, si el sistema lo solicita.
 3. Instala y abre **Encárgalo**. Necesitas conexión a Internet para crear una cuenta y comunicarte con el backend.
 4. Crea una cuenta de cliente o negocio. Si se solicita confirmar el correo, completa ese paso antes de iniciar sesión.
+
+La APK `v1.1.0` es anterior a la consulta sin conexión, la renovación de enlaces de imágenes y los demás cambios recientes de `main` descritos en este documento; para probarlos, ejecuta desde el código.
 
 **Versión declarada en el código:** `1.1.0+4`. **Android mínimo:** 7.0, API 24. **Identificador:** `pe.edu.unp.encargalo`.
 
@@ -251,7 +253,7 @@ flowchart TD
     STATE --> UI
 ```
 
-El diagrama muestra el recorrido de una solicitud. La implementación también contiene accesos desde pantallas a repositorios y almacenamiento; la separación en capas todavía puede ampliarse. Las reglas que autorizan publicaciones, cotizaciones, pagos y cambios de estado se comprueban en el servidor.
+El diagrama muestra el recorrido de una solicitud. En cotizaciones y pedidos, las lecturas y acciones siguen el recorrido pantalla → controlador → repositorio → API/SQLite. Otras pantallas, como las consultas de solicitudes, todavía acceden directamente a repositorios o almacenamiento; la separación en capas puede ampliarse. Las reglas que autorizan publicaciones, cotizaciones, pagos y cambios de estado se comprueban en el servidor.
 
 ## Cámara y ubicación
 
@@ -259,7 +261,7 @@ El diagrama muestra el recorrido de una solicitud. La implementación también c
 
 [CameraService](lib/core/device/hardware_services.dart) utiliza `image_picker` para abrir la cámara o la galería. La imagen se orienta, reduce a un máximo de 1600 píxeles por lado y comprime a JPEG. Se retiran los metadatos EXIF y se guarda una copia dentro del almacenamiento de la aplicación. Cada solicitud admite hasta tres imágenes preparadas de hasta 2 MB.
 
-El borrador se guarda antes de abrir el selector. Si Android interrumpe la actividad, la aplicación intenta recuperar la imagen mediante `retrieveLostData()`. Al publicar, las imágenes se suben a Storage privado y se consultan mediante enlaces temporales.
+El borrador se guarda antes de abrir el selector. Si Android interrumpe la actividad, la aplicación intenta recuperar la imagen mediante `retrieveLostData()`. Al publicar, las imágenes se suben a Storage privado y se consultan mediante enlaces temporales. La aplicación renueva los enlaces próximos a caducar y permite reintentar la carga de una imagen que falle.
 
 **Relación con la teoría:** acceso al dispositivo mediante un plugin, operaciones asíncronas, procesamiento de imágenes, ciclo de vida y persistencia de archivos.
 
@@ -273,14 +275,16 @@ El mapa se abre en una aplicación externa, con alternativa web en OpenStreetMap
 
 ## Datos y sincronización
 
-- **SQLite** conserva borradores, referencias a fotos, operaciones pendientes, eventos ya vistos y determinadas cachés.
+- **SQLite** conserva borradores, referencias a fotos, operaciones pendientes, eventos ya vistos y determinadas cachés, incluidas copias de pedidos y cotizaciones ya consultados.
 - **SharedPreferences** conserva preferencias como tema, identificador del dispositivo y activación de avisos.
 - **El almacén seguro** conserva la sesión del SDK. La aplicación no guarda contraseñas en SQLite.
 - **Supabase** conserva cuentas, perfiles, solicitudes publicadas, cotizaciones, pedidos, historial y registros comerciales simulados.
 
 Una publicación entra en una cola local. `SyncService` intenta enviarla y WorkManager permite diferir el trabajo hasta que haya conectividad. Los reintentos utilizan identificadores de operación y versiones para reducir duplicados y detectar conflictos. La pantalla de sincronización permite consultar pendientes y reintentar.
 
-Un borrador local o un envío pendiente no equivale a una operación confirmada. Aceptar una cotización, registrar un pago o cambiar estados requiere confirmación del servidor. La caché actual no ofrece consulta completa de todos los pedidos sin conexión.
+Un borrador local o un envío pendiente no equivale a una operación confirmada. Aceptar una cotización, registrar un pago o cambiar estados requiere confirmación del servidor.
+
+Si la nube no responde (sin conexión, tiempo de espera agotado o error temporal del servidor), la aplicación muestra la última copia descargada de pedidos, su detalle e historial y de cotizaciones, e indica que son datos guardados y desde cuándo. Las copias son por cuenta, vencen a los 7 días y se eliminan al cerrar sesión. Solo está disponible lo consultado antes; los rechazos del servidor, como los de autorización, no se sustituyen con datos antiguos.
 
 Realtime actualiza las consultas de la interfaz. Push utiliza un recorrido diferente: evento del servidor → cola de avisos → Edge Function → FCM → dispositivo. Android decide cuándo permite ejecutar trabajo diferido; un cierre forzado puede detenerlo hasta volver a abrir la app.
 
@@ -319,7 +323,9 @@ npm test
 cd ..
 ```
 
-La revisión del 25/11/2026 ejecutó **51 pruebas Flutter y 15 pruebas SQL aisladas**, todas aprobadas. Los [registros adjuntos](docs/evidencias/RESULTADOS_PRUEBA.txt) corresponden al commit `48984c1`. El import innecesario registrado entonces fue corregido posteriormente en `main`.
+La ejecución de CI del 02/12/2026 sobre `main` (commit `187f049`) aprobó **133 pruebas Flutter y 20 pruebas de backend aisladas**.
+
+Antes, la revisión del 25/11/2026 ejecutó **51 pruebas Flutter y 15 pruebas SQL aisladas**, todas aprobadas. Los [registros adjuntos](docs/evidencias/RESULTADOS_PRUEBA.txt) corresponden al commit `48984c1`. El import innecesario registrado entonces fue corregido posteriormente en `main`.
 
 Las pruebas incluyen dinero y estados, HTTP/JSON, separación entre cuentas, persistencia, cola, sesión segura, formularios y reglas comerciales. Las pruebas de PostgreSQL usan PGlite y preparan infraestructura de prueba; no se conectan al backend del producto. Las pruebas del editor usan dobles de cámara y ubicación.
 
@@ -386,7 +392,7 @@ En Windows, [tools/build-android.ps1](tools/build-android.ps1) prepara una copia
 | No se puede actualizar la APK instalada. | Compara identificador de aplicación, versión y certificado de firma. |
 | El registro exige confirmar el correo o no llega la recuperación. | Revisa Auth, redirecciones, correo no deseado, configuración SMTP y límites de envío. |
 | El servidor rechaza el distrito. | Comprueba la carga del catálogo `public.locations` y que la solicitud pertenezca a Piura. |
-| “Buscar referencia del distrito” rechaza una ubicación seleccionable. | El catálogo es más amplio que la lista admitida por `geocode`; utiliza referencia manual o amplía esa lista. |
+| “Buscar referencia del distrito” rechaza una ubicación seleccionable. | `geocode` admite los distritos de Piura cargados en `public.locations`. Comprueba el catálogo y que el backend tenga aplicadas las migraciones y la función actualizada; como alternativa, utiliza referencia manual. |
 | El inicio debug presenta un ANR en el emulador con gráficos por software. | En esta revisión se pudo continuar al iniciar con `enable-impeller=false`; con Flutter, la opción equivalente es `flutter run --no-enable-impeller --dart-define-from-file=config/public.json`. Revisa el resultado en tu dispositivo. |
 | No se obtiene ubicación. | Revisa permisos, servicio de ubicación y condiciones de recepción; en emulador, revisa su ubicación configurada. |
 | No llegan notificaciones. | Revisa permiso del dispositivo, activación de avisos, configuración Firebase, token, emisor y programación del servidor. |
@@ -404,10 +410,8 @@ Los informes y registros de la entrega anterior se conservan fuera del repositor
 
 ## Mejoras pendientes
 
-- Extender la separación entre pantallas, controladores y repositorios en cotizaciones y pedidos.
-- Ampliar la consulta local de pedidos y cotizaciones cuando no haya conexión.
-- Renovar enlaces de imágenes caducados y ofrecer reintento en el visor.
-- Unificar la cobertura del catálogo territorial y la búsqueda de referencias.
+- Extender a las consultas de solicitudes y otras pantallas la separación ya aplicada en cotizaciones y pedidos.
+- Ampliar la consulta sin conexión a solicitudes, inicio, perfiles y pagos.
 - Estabilizar los cuatro recorridos ampliados pendientes de `test/walkthrough_manual.dart` e incorporarlos después al workflow de GitHub existente.
 - Facilitar el inicio desde una copia limpia: versión de SDK fijada, configuración de firma para desarrollo y herramientas adaptables a otro backend.
 - Completar el video, las evidencias en teléfono físico y la documentación del proceso de publicación.
