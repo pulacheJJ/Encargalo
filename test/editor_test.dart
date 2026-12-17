@@ -83,6 +83,16 @@ void main() {
       expect(restored!.photos.length, 3);
       expect(restored.delivery.latitude, -5.2);
       expect(restored.delivery.accuracy, 15);
+      final chosen = Delivery(
+        reference: 'Plaza Mayor de Piura · frente a la catedral',
+        latitude: -5.1971,
+        longitude: -80.6266,
+        capturedAt: DateTime.utc(2026, 12, 3),
+      );
+      await vm.confirmLocation(chosen, keepReference: false);
+      final named = await local.draft(d.id, 'owner');
+      expect(named!.delivery.reference, chosen.reference);
+      expect(named.delivery.accuracy, isNull);
       vm.dispose();
       await db.close();
     },

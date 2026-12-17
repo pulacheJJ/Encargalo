@@ -1,96 +1,16 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/domain/models.dart';
 import '../../../core/device/hardware_services.dart';
 import '../../../app/app_state.dart';
 import 'request_editor.dart';
 import '../../../core/widgets/common.dart';
 import '../../locations/presentation/location_selector.dart';
-
-class LocationScreen extends StatelessWidget {
-  final Delivery point;
-  final bool review;
-  const LocationScreen(this.point, {super.key, this.review = false});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(review ? 'Revisar punto de entrega' : 'Punto de entrega'),
-    ),
-    body: PageBody(
-      children: [
-        const EmptyState(
-          'Una ubicación, no una dirección exacta',
-          'La precisión indica incertidumbre. La referencia escrita complementa el punto.',
-          icon: Icons.location_on_outlined,
-        ),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Latitud: ${point.latitude?.toStringAsFixed(6)}'),
-                Text('Longitud: ${point.longitude?.toStringAsFixed(6)}'),
-                Text('Precisión: ±${point.accuracy?.toStringAsFixed(0)} m'),
-                Text(
-                  point.approximate
-                      ? 'Permiso de ubicación aproximada'
-                      : 'Lectura del servicio de ubicación',
-                ),
-                Text('Lectura: ${point.capturedAt?.toLocal()}'),
-                Text(
-                  'Referencia: ${point.reference.isEmpty ? 'Sin referencia' : point.reference}',
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () async {
-            if (!await confirm(
-              context,
-              'Abrir un mapa externo',
-              'Se compartirán estas coordenadas con la aplicación de mapas elegida o con OpenStreetMap. ¿Continuar?',
-            )) {
-              return;
-            }
-            final geo = Uri.parse(
-              'geo:${point.latitude},${point.longitude}?q=${point.latitude},${point.longitude}',
-            );
-            if (!await launchUrl(geo, mode: LaunchMode.externalApplication)) {
-              final url = Uri.parse(
-                'https://www.openstreetmap.org/?mlat=${point.latitude}&mlon=${point.longitude}#map=17/${point.latitude}/${point.longitude}',
-              );
-              if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
-                  context.mounted) {
-                message(context, 'No hay aplicación para abrir el mapa.');
-              }
-            }
-          },
-          icon: const Icon(Icons.map_outlined),
-          label: const Text('Verificar en aplicación de mapas'),
-        ),
-        const Text(
-          'Cartografía web alternativa: © OpenStreetMap contributors.',
-          textAlign: TextAlign.center,
-        ),
-        if (review) ...[
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.check),
-            label: const Text('Confirmar este punto'),
-          ),
-        ],
-      ],
-    ),
-  );
-}
+import '../../locations/presentation/delivery_map_screen.dart';
+export '../../locations/presentation/delivery_map_screen.dart'
+    show LocationScreen;
 
 class RequestEditorScreen extends StatefulWidget {
   final RequestDraft draft;
@@ -170,71 +90,21 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
     }
   }
 
-  Future<void> geocode() async {
-    if (!await confirm(
+  Future<void> choosePlace([Delivery? initial]) async {
+    persist();
+    await saveTail;
+    if (!mounted) return;
+    final candidate = Delivery.fromJson((initial ?? vm.draft.delivery).toJson())
+      ..reference = reference.text;
+    final selected = await openPage<Delivery>(
       context,
-      'Buscar una referencia',
-      'Se enviará el distrito escrito a Nominatim (OpenStreetMap), a través del servidor de Encárgalo. No se enviará su punto GPS ni se sustituirá su distrito automáticamente.',
-    )) {
-      return;
-    }
-    if (!mounted) return;
-    final app = context.read<AppState>();
-    final query = '${district.text.trim()}, Piura, Perú';
-    // The ubigeo code disambiguates same-name districts (e.g. Salitral).
-    final code = vm.draft.locationCode;
-    final key = 'geocode:${code ?? query}';
-    final cached = await app.local!.cached(key);
-    final result =
-        cached == null
-            ? await app.repository!.api.send(
-              'GET',
-              'functions/v1/geocode',
-              query: {'q': query, if (code != null) 'code': code},
-            )
-            : jsonDecode(cached);
-    if (cached == null) {
-      await app.local!.cache(key, jsonEncode(result), const Duration(days: 7));
-    }
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder:
-          (c) => AlertDialog(
-            title: const Text('Referencias encontradas'),
-            content: SizedBox(
-              width: 400,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final place in result as List)
-                      ListTile(
-                        title: Text(place['display_name']),
-                        subtitle: Text('${place['lat']}, ${place['lon']}'),
-                        onTap: () {
-                          reference.text = place['display_name'];
-                          persist();
-                          Navigator.pop(c);
-                        },
-                      ),
-                    if (result.isEmpty)
-                      const Text(
-                        'Sin resultados. Se puede escribir una referencia manual.',
-                      ),
-                    const Text('© OpenStreetMap contributors · Nominatim'),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c),
-                child: const Text('Cerrar'),
-              ),
-            ],
-          ),
+      LocationScreen(candidate, review: true),
     );
+    if (!mounted || selected == null) return;
+    await vm.confirmLocation(selected, keepReference: false);
+    if (!mounted) return;
+    reference.text = selected.reference;
+    persist();
   }
 
   @override
@@ -554,13 +424,7 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
                                 try {
                                   final point = await vm.locate();
                                   if (point == null || !context.mounted) return;
-                                  final accepted = await openPage<bool>(
-                                    context,
-                                    LocationScreen(point, review: true),
-                                  );
-                                  if (accepted == true) {
-                                    await vm.confirmLocation(point);
-                                  }
+                                  await choosePlace(point);
                                 } on LocationProblem catch (e) {
                                   if (!context.mounted) return;
                                   message(context, e.message);
@@ -593,11 +457,16 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
                     if (vm.draft.delivery.hasPoint) ...[
                       ListTile(
                         contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.place_outlined),
                         title: Text(
-                          'Punto confirmado · ±${vm.draft.delivery.accuracy?.round()} m',
+                          vm.draft.delivery.reference.isEmpty
+                              ? 'Punto confirmado'
+                              : vm.draft.delivery.reference,
                         ),
                         subtitle: Text(
-                          '${vm.draft.delivery.latitude?.toStringAsFixed(5)}, ${vm.draft.delivery.longitude?.toStringAsFixed(5)}',
+                          vm.draft.delivery.accuracy == null
+                              ? 'Lugar elegido en mapa o búsqueda'
+                              : 'Ubicación GPS · precisión ±${vm.draft.delivery.accuracy!.round()} m',
                         ),
                         onTap:
                             () => openPage(
@@ -619,9 +488,9 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
                       ),
                     ],
                     TaskButton(
-                      'Buscar referencia del distrito',
-                      icon: Icons.search,
-                      action: geocode,
+                      'Buscar o elegir lugar en mapa',
+                      icon: Icons.map_outlined,
+                      action: vm.busy ? null : () => choosePlace(),
                     ),
                   ],
                   if (step == 3) ...[
@@ -650,7 +519,9 @@ class _RequestEditorScreenState extends State<RequestEditorScreen>
                             Text(reference.text),
                             if (vm.draft.delivery.hasPoint)
                               Text(
-                                'Punto de entrega confirmado · ±${vm.draft.delivery.accuracy?.round()} m',
+                                vm.draft.delivery.accuracy == null
+                                    ? 'Lugar de entrega elegido en el mapa'
+                                    : 'Punto de entrega confirmado · ±${vm.draft.delivery.accuracy!.round()} m',
                               ),
                           ],
                         ),

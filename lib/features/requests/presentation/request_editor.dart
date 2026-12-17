@@ -67,8 +67,11 @@ class RequestEditor extends ChangeNotifier {
     }
   }
 
-  Future<void> confirmLocation(Delivery point) async {
-    point.reference = draft.delivery.reference;
+  Future<void> confirmLocation(
+    Delivery point, {
+    bool keepReference = true,
+  }) async {
+    if (keepReference) point.reference = draft.delivery.reference;
     draft.delivery = point;
     await save();
     notifyListeners();

@@ -408,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               () => showLicensePage(
                 context: context,
                 applicationName: 'Encargalo',
-                applicationVersion: '1.1.0',
+                applicationVersion: '1.2.0',
               ),
         ),
         TaskButton(
