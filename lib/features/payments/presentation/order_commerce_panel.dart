@@ -35,85 +35,90 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
     );
     final form = GlobalKey<FormState>();
     var approved = true;
+    Future<void>? dismissed;
     try {
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder:
-            (sheet) => StatefulBuilder(
-              builder:
-                  (sheet, setSheet) => Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      24,
-                      24,
-                      MediaQuery.viewInsetsOf(sheet).bottom + 24,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionTitle(
-                            'Registrar pago simulado',
-                            subtitle:
-                                'Prueba académica. No se cobra dinero ni se conecta una billetera. No ingreses datos bancarios.',
-                          ),
-                          Form(
-                            key: form,
-                            child: TextFormField(
-                              controller: amount,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Importe de prueba',
-                                prefixText: 'S/ ',
-                              ),
-                              validator: c.validatePayment,
+        builder: (sheet) {
+          dismissed = ModalRoute.of<void>(sheet)!.completed;
+          return StatefulBuilder(
+            builder:
+                (sheet, setSheet) => Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    24,
+                    24,
+                    MediaQuery.viewInsetsOf(sheet).bottom + 24,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SectionTitle(
+                          'Registrar pago simulado',
+                          subtitle:
+                              'Prueba académica. No se cobra dinero ni se conecta una billetera. No ingreses datos bancarios.',
+                        ),
+                        Form(
+                          key: form,
+                          child: TextFormField(
+                            controller: amount,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          DropdownButtonFormField<bool>(
-                            value: approved,
                             decoration: const InputDecoration(
-                              labelText: 'Resultado que deseas probar',
+                              labelText: 'Importe de prueba',
+                              prefixText: 'S/ ',
                             ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: true,
-                                child: Text('Aprobado (simulado)'),
-                              ),
-                              DropdownMenuItem(
-                                value: false,
-                                child: Text('Rechazado (sin abono)'),
-                              ),
-                            ],
-                            onChanged:
-                                (value) =>
-                                    setSheet(() => approved = value ?? true),
+                            validator: c.validatePayment,
                           ),
-                          const SizedBox(height: 20),
-                          TaskButton(
-                            'Confirmar simulación',
-                            icon: Icons.science_outlined,
-                            action: () async {
-                              if (!form.currentState!.validate()) return;
-                              await c.pay(amount.text, approved);
-                              if (sheet.mounted) Navigator.pop(sheet);
-                              if (mounted) context.read<AppState>().changed();
-                            },
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<bool>(
+                          value: approved,
+                          decoration: const InputDecoration(
+                            labelText: 'Resultado que deseas probar',
                           ),
-                        ],
-                      ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: true,
+                              child: Text('Aprobado (simulado)'),
+                            ),
+                            DropdownMenuItem(
+                              value: false,
+                              child: Text('Rechazado (sin abono)'),
+                            ),
+                          ],
+                          onChanged:
+                              (value) =>
+                                  setSheet(() => approved = value ?? true),
+                        ),
+                        const SizedBox(height: 20),
+                        TaskButton(
+                          'Confirmar simulación',
+                          icon: Icons.science_outlined,
+                          action: () async {
+                            if (!form.currentState!.validate()) return;
+                            await c.pay(amount.text, approved);
+                            if (sheet.mounted) Navigator.pop(sheet);
+                            if (mounted) context.read<AppState>().changed();
+                          },
+                        ),
+                      ],
                     ),
                   ),
-            ),
+                ),
+          );
+        },
       );
     } finally {
+      // The result future completes on pop, before the reverse transition has
+      // removed its TextFields. Dispose only after the route is truly gone.
+      await dismissed;
       amount.dispose();
     }
   }
@@ -123,77 +128,81 @@ class _OrderCommercePanelState extends State<OrderCommercePanel> {
     final reason = TextEditingController(),
         retained = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
+    Future<void>? dismissed;
     try {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder:
-            (sheet) => Padding(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                24,
-                24,
-                MediaQuery.viewInsetsOf(sheet).bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: form,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SectionTitle(
-                        c.cancelsImmediately
-                            ? 'Cancelar antes de producción'
-                            : 'Proponer cancelación',
-                        subtitle:
-                            c.cancelsImmediately
-                                ? 'Se devolverá íntegramente lo pagado en la simulación. Esta acción cierra el pedido.'
-                                : 'El pedido no se cancela hasta que la otra parte acepte. La retención no puede superar el adelanto pagado.',
+        builder: (sheet) {
+          dismissed = ModalRoute.of<void>(sheet)!.completed;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.viewInsetsOf(sheet).bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Form(
+                key: form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionTitle(
+                      c.cancelsImmediately
+                          ? 'Cancelar antes de producción'
+                          : 'Proponer cancelación',
+                      subtitle:
+                          c.cancelsImmediately
+                              ? 'Se devolverá íntegramente lo pagado en la simulación. Esta acción cierra el pedido.'
+                              : 'El pedido no se cancela hasta que la otra parte acepte. La retención no puede superar el adelanto pagado.',
+                    ),
+                    TextFormField(
+                      controller: reason,
+                      maxLines: 3,
+                      maxLength: 1000,
+                      decoration: const InputDecoration(
+                        labelText: 'Motivo y propuesta de solución',
                       ),
+                      validator: c.validateCancelReason,
+                    ),
+                    if (!c.cancelsImmediately)
                       TextFormField(
-                        controller: reason,
-                        maxLines: 3,
-                        maxLength: 1000,
-                        decoration: const InputDecoration(
-                          labelText: 'Motivo y propuesta de solución',
+                        controller: retained,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
-                        validator: c.validateCancelReason,
-                      ),
-                      if (!c.cancelsImmediately)
-                        TextFormField(
-                          controller: retained,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: 'Retención propuesta (simulada)',
-                            prefixText: 'S/ ',
-                            helperText:
-                                'Máximo ${money(c.maxRetainedCents)}. El resto se devuelve al aceptar.',
-                          ),
-                          validator: c.validateRetention,
+                        decoration: InputDecoration(
+                          labelText: 'Retención propuesta (simulada)',
+                          prefixText: 'S/ ',
+                          helperText:
+                              'Máximo ${money(c.maxRetainedCents)}. El resto se devuelve al aceptar.',
                         ),
-                      const SizedBox(height: 16),
-                      TaskButton(
-                        c.cancelsImmediately
-                            ? 'Confirmar cancelación'
-                            : 'Enviar propuesta',
-                        action: () async {
-                          if (!form.currentState!.validate()) return;
-                          await c.cancel(reason.text, retained.text);
-                          if (sheet.mounted) Navigator.pop(sheet);
-                          if (mounted) context.read<AppState>().changed();
-                        },
+                        validator: c.validateRetention,
                       ),
-                    ],
-                  ),
+                    const SizedBox(height: 16),
+                    TaskButton(
+                      c.cancelsImmediately
+                          ? 'Confirmar cancelación'
+                          : 'Enviar propuesta',
+                      action: () async {
+                        if (!form.currentState!.validate()) return;
+                        await c.cancel(reason.text, retained.text);
+                        if (sheet.mounted) Navigator.pop(sheet);
+                        if (mounted) context.read<AppState>().changed();
+                      },
+                    ),
+                  ],
                 ),
               ),
             ),
+          );
+        },
       );
     } finally {
+      await dismissed;
       reason.dispose();
       retained.dispose();
     }
