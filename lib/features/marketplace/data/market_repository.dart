@@ -14,9 +14,11 @@ import '../domain/order_reads.dart';
 import '../domain/quote_reads.dart';
 import '../domain/request_lookup.dart';
 
-class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestLookup {
+class MarketRepository
+    implements OrderActions, OrderReads, QuoteReads, RequestLookup {
   final ApiClient api;
   final SupabaseClient cloud;
+
   /// Last successful reads of these tables are kept so they can be consulted
   /// without a connection. Requests and the home overview are not covered.
   final OfflineSnapshots? snapshots;
@@ -30,6 +32,12 @@ class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestL
   static const _offlineTables = {'orders', 'quotes', 'profiles'};
   final _queries = QueryCache();
   void invalidate() => _queries.invalidate();
+  void openSnapshotSession(String account) => snapshots?.openAccount(account);
+  Future<void> closeSnapshotSession(String account) async {
+    invalidate();
+    await snapshots?.closeAccount(account);
+  }
+
   Future<List<Json>> _select(String table, {Json? query}) {
     // The account id is read now, so the copy belongs to the account that
     // asked even if another one signs in before the answer arrives.
@@ -43,6 +51,7 @@ class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestL
               : api.select(table, query: query),
     );
   }
+
   Future<HomeOverview> overview() => _queries.get(
     '$userId:home',
     () async => HomeOverview.fromJson(await api.rpcRecord('home_overview', {})),
@@ -180,6 +189,7 @@ class MarketRepository implements OrderActions, OrderReads, QuoteReads, RequestL
     );
     return snapshots?.select('$userId:order_history:$order', load) ?? load();
   }
+
   Future<List<Notice>> notifications({int offset = 0}) async =>
       (await api.select(
         'notifications',

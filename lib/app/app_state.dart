@@ -39,6 +39,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   RealtimeChannel? _channel;
   Timer? _repaint;
   int revision = 0, _generation = 0;
+
   /// Set while a saved copy of orders or quotes is shown instead of fresh data.
   DateTime? snapshotAt;
   Json? pendingRoute;
@@ -152,6 +153,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _loadSession() async {
     final generation = ++_generation;
     final uid = repository!.cloud.auth.currentUser?.id;
+    final previousOwner = owner;
+    if (previousOwner != null && previousOwner != uid) {
+      await repository!.closeSnapshotSession(previousOwner);
+      await LocalSnapshotStore(local!).clearAccount(previousOwner);
+      snapshotAt = null;
+    }
+    if (_disposed || generation != _generation) return;
     if (uid == null) {
       profile = null;
       categories = [];
@@ -161,6 +169,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return;
     }
+    repository!.openSnapshotSession(uid);
     try {
       final results = await Future.wait<Object>([
         repository!.profile(),
@@ -376,11 +385,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> signOut() async {
     final uid = owner;
+    _generation++;
     repository?.invalidate();
     repository?.forgetPhotoLinks();
     await prefs!.remove('active_user');
     // Saved copies of orders and quotes leave with the session.
-    if (uid != null) await LocalSnapshotStore(local!).clearAccount(uid);
+    if (uid != null) {
+      await repository?.closeSnapshotSession(uid);
+      await LocalSnapshotStore(local!).clearAccount(uid);
+    }
     snapshotAt = null;
     if (Platform.isAndroid && uid != null) await Workmanager().cancelByTag(uid);
     await _unsubscribe();
