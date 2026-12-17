@@ -33,7 +33,7 @@ before(async()=>{
  await db.exec(sql);
   await db.exec(await readFile(new URL('../supabase/migrations/202611230002_geocoding.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/202611240001_business_conflicts.sql',import.meta.url),'utf8'));
-  for(const migration of ['202611240002_commerce.sql','202611240003_profiles_locations.sql','202611240004_contact_location_guards.sql','202611250001_location_by_code.sql']){
+   for(const migration of ['202611240002_commerce.sql','202611240003_profiles_locations.sql','202611240004_contact_location_guards.sql','202611250001_location_by_code.sql','202612030001_delivery_map_points.sql']){
     const source=(await readFile(new URL(`../supabase/migrations/${migration}`,import.meta.url),'utf8')).replace(/alter publication supabase_realtime[^;]+;/g,'');
     try{await db.exec(source);}catch(e){console.error('Migration diagnostic',migration,{position:e.position,internalPosition:e.internalPosition,internalQuery:e.internalQuery,where:e.where});throw e;}
   }
@@ -246,4 +246,20 @@ test('Ubigeo legado no acepta distritos inventados ni accesos ajenos al contacto
   const contact=(await rpc('select public.order_contact($1) as data',[order.id]))[0].data;
   assert.deepEqual(Object.keys(contact).sort(),['contact_name','phone']);
   await actor(ids.other);await assert.rejects(rpc('select public.order_contact($1)',[order.id]),e=>e.code==='42501');
+});
+test('Punto elegido en mapa: referencia legible persistida sin precisión GPS inventada',async()=>{
+ await actor(ids.client);
+ const id=crypto.randomUUID();
+ const data={...request,id,delivery:{reference:'Plaza Mayor de Piura, lado de la catedral',latitude:-5.1971,longitude:-80.6266,accuracy:null,captured_at:new Date().toISOString(),approximate:false}};
+ await rpc('select public.publish_request($1,$2,0)',[data,crypto.randomUUID()]);
+ const row=(await rpc('select * from public.request_delivery where request_id=$1',[id]))[0];
+ assert.equal(row.accuracy,null);assert.equal(row.latitude,-5.1971);assert.match(row.reference,/Plaza Mayor/);
+ await actor(ids.biz);assert.equal((await rpc('select * from public.request_delivery where request_id=$1',[id])).length,0);
+});
+test('Puntos de mapa: coordenadas parciales o sin fecha no se publican',async()=>{
+ await actor(ids.client);
+ for(const delivery of [{latitude:-5.19,longitude:null,captured_at:new Date().toISOString()},
+  {latitude:-5.19,longitude:-80.63,captured_at:null}]){
+  await assert.rejects(rpc('select public.publish_request($1,$2,0)',[{...request,id:crypto.randomUUID(),delivery},crypto.randomUUID()]));
+ }
 });

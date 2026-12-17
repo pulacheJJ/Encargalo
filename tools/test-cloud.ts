@@ -209,8 +209,24 @@ try{
  const strangerPayments=await outsider.from('order_payments').select('id').eq('order_id',producing.id);
  const strangerCancellations=await outsider.from('order_cancellations').select('id').eq('order_id',producing.id);
  check(strangerPayments.data?.length===0&&strangerCancellations.data?.length===0,'RLS protege pagos y cancelaciones de cuentas ajenas');
- const cancelledContact=await owner.rpc('order_contact',{p_order:producing.id});
- check(cancelledContact.error?.code==='42501','Un acuerdo cancelado ya no expone el contacto de la contraparte');
+  const cancelledContact=await owner.rpc('order_contact',{p_order:producing.id});
+  check(cancelledContact.error?.code==='42501','Un acuerdo cancelado ya no expone el contacto de la contraparte');
+ const ubigeoFixtures:string[]=[];
+ for(const code of ['200406','200608']){
+  const id=crypto.randomUUID();ubigeoFixtures.push(id);
+  let row=record(await rpc(owner,'publish_request_v2',{p_data:{...data,id,title:`[PRUEBA UBIGEO] Salitral ${code}`,photos:[],location_code:code,specifications:{}},p_operation:crypto.randomUUID(),p_expected_version:0}));
+  check(row.location_code===code&&row.district==='Salitral',`Publicacion por codigo distingue Salitral ${code}`);
+  const remote=await owner.from('requests').select('location_code').eq('id',id).single();
+  check(!remote.error&&remote.data?.location_code===code,`Ubigeo ${code} persistido en lectura remota`);
+  if(code==='200406'){
+   row=record(await rpc(owner,'publish_request_v2',{p_data:{...data,id,title:'[PRUEBA UBIGEO] cambio entre distritos homonimos',photos:[],location_code:'200608',specifications:{}},p_operation:crypto.randomUUID(),p_expected_version:row.version}));
+   check(row.location_code==='200608'&&row.district==='Salitral','Editar entre distritos homonimos cambia el codigo sin ambiguedad');
+  }
+  await rpc(owner,'delete_request',{p_id:id,p_operation:crypto.randomUUID(),p_expected_version:row.version});
+ }
+ const ambiguous=await owner.rpc('publish_request',{p_data:{...data,id:crypto.randomUUID(),photos:[],district:'Salitral'},p_operation:crypto.randomUUID(),p_expected_version:0});
+ check(!!ambiguous.error,'RPC legada rechaza nombre ambiguo sin codigo de distrito');
+ report.ubigeo_fixture_requests=ubigeoFixtures;
  report.commerce_fixture_orders=[before.id,producing.id];report.payments_are_simulated=true;
  report.result='PASS';
 }catch(e){report.result='FAIL';report.error=e instanceof Error?e.message:'Error de prueba';}
