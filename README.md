@@ -35,7 +35,7 @@ Proyecto del curso **Tecnología y Desarrollo Móvil**. Docente: **Taype Cruzado
 | Crear una cuenta y editar su perfil. | Crear una cuenta con perfil comercial y categorías de trabajo. |
 | Preparar solicitudes con descripción, cantidad, distrito y fecha. | Consultar solicitudes disponibles según su categoría. |
 | Tomar fotos o elegir hasta tres imágenes de referencia. | Revisar referencias y enviar cotizaciones con precio, condiciones y fecha. |
-| Confirmar un punto de entrega mediante ubicación o escribir una referencia manual. | Consultar el punto de entrega de los pedidos adjudicados. |
+| Buscar un lugar por nombre, ajustar su marcador en el mapa o usar GPS y confirmar una referencia legible. | Consultar el lugar de entrega de los pedidos adjudicados. |
 | Comparar cotizaciones y aceptar una propuesta. | Actualizar el avance de sus pedidos. |
 | Consultar pedidos, avisos e historial. | Consultar cotizaciones, pedidos y avisos. |
 
@@ -61,14 +61,18 @@ la procedencia de cada archivo y los resultados están en el
 
 ## Instalar la aplicación
 
-1. Abre la [publicación v1.1.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.1.0) y descarga la APK desde **Assets**.
+**Actualización local verificada: `1.2.0+6`**, disponible en `apk/Encargalo.apk` (61.869.452 bytes; 59,00 MiB). Incluye búsqueda de lugares por nombre, mapa interactivo, marcador ajustable y referencia legible, además de las correcciones anteriores. Aprobó 168 pruebas Flutter, 28 de backend y 77 comprobaciones con servicios reales, con análisis sin incidencias, firma original e integridad verificadas. SHA-256: `141880E847565A1963DABFC0C2455D6FB9816A7671CF735369E1A62A7AB53294`. Instalar encima de la versión anterior sin desinstalar ni borrar datos. Esta actualización **no se ha subido a GitHub ni sustituye la release `v1.1.0`**; los registros nuevos se conservan fuera del proyecto, sin modificar `docs/`.
+
+La búsqueda nueva de `1.2.0` utiliza HTTPS directo desde el dispositivo a Photon, después de que Supabase valide y autorice cada consulta. Esta ruta se verificó con datos reales desde esta computadora, no desde Android. Los proxies del datacenter hacia Nominatim y Photon reciben HTTP 403: esa limitación antigua permanece documentada y no se contabiliza como aprobada. La app actual no depende de esos proxies para buscar nombres. Los servicios gratuitos no garantizan disponibilidad; GPS y referencia manual siguen disponibles. Falta la aceptación física en teléfono.
+
+1. Para la actualización local `1.2.0`, copia al teléfono `apk/Encargalo.apk`. La [publicación GitHub v1.1.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.1.0) contiene la versión anterior, no esta actualización.
 2. En Android, abre el archivo y concede a la aplicación desde la que lo abriste el permiso para instalar aplicaciones, si el sistema lo solicita.
 3. Instala y abre **Encárgalo**. Necesitas conexión a Internet para crear una cuenta y comunicarte con el backend.
 4. Crea una cuenta de cliente o negocio. Si se solicita confirmar el correo, completa ese paso antes de iniciar sesión.
 
 La APK `v1.1.0` es anterior a la consulta sin conexión, la renovación de enlaces de imágenes y los demás cambios recientes de `main` descritos en este documento; para probarlos, ejecuta desde el código.
 
-**Versión declarada en el código:** `1.1.0+4`. **Android mínimo:** 7.0, API 24. **Identificador:** `pe.edu.unp.encargalo`.
+**Versión declarada en el código local:** `1.2.0+6`. **Android mínimo:** 7.0, API 24. **Identificador:** `pe.edu.unp.encargalo`.
 
 Para actualizar una instalación existente y conservar sus datos, utiliza una APK con la misma firma y una versión compatible. Conserva la firma original del equipo. Los emuladores permiten probar la interfaz; documenta si la cámara o la ubicación utilizadas son simuladas.
 
@@ -100,7 +104,7 @@ Para actualizar una instalación existente y conservar sus datos, utiliza una AP
 | Persistencia local | SQLite (`sqflite`) y SharedPreferences. |
 | Sesión | `flutter_secure_storage`, con almacenamiento protegido en Android. |
 | Cámara e imágenes | `image_picker` y procesamiento con `image`. |
-| Ubicación | `geolocator` y apertura de mapas externos con `url_launcher`. |
+| Ubicación | `geolocator`, `flutter_map` 8.3.2, OpenStreetMap, Photon y mapas externos con `url_launcher`. |
 | Push | Firebase Cloud Messaging y notificaciones locales. |
 | Segundo plano | WorkManager para sincronización diferida. |
 | Pruebas | Flutter Test, SQLite FFI y PostgreSQL WASM mediante PGlite. |
@@ -111,7 +115,7 @@ Supabase proporciona autenticación y datos. Firebase se utiliza para mensajerí
 
 ### 1. Preparar el entorno
 
-El entorno documentado para la entrega utiliza **Flutter 3.29.3 / Dart 3.7.2**, **JDK 21**, Android SDK con plataforma 35 y NDK `27.0.12077973`. Las dependencias están registradas en [pubspec.yaml](pubspec.yaml) y [pubspec.lock](pubspec.lock). Node.js 20 se utiliza para las pruebas del backend; Supabase CLI y Deno se necesitan para administrar el backend y sus funciones.
+El entorno documentado para la entrega utiliza **Flutter 3.29.3 / Dart 3.7.2**, **JDK 21**, Android SDK con plataforma 35 y NDK `27.0.12077973`. Las dependencias están registradas en [pubspec.yaml](pubspec.yaml) y [pubspec.lock](pubspec.lock). Las pruebas actuales del backend se verificaron con **Node.js 22.23.5**: Node 20 no ejecuta la importación directa de TypeScript utilizada por `geocode.test.mjs`. Supabase CLI y Deno se necesitan para administrar el backend y sus funciones.
 
 ```powershell
 git clone https://github.com/pulacheJJ/Encargalo.git
@@ -188,7 +192,7 @@ Referencia: [gestión de entornos y migraciones de Supabase](https://supabase.co
 
 ### Búsqueda de referencias y notificaciones
 
-- **Geocodificación:** despliega `geocode` y configura `GEOCODER_CONTACT` como secreto del servidor. La función consulta Nominatim con caché y control de frecuencia; acepta una lista limitada de distritos de Piura, no direcciones personales.
+- **Geocodificación y mapa:** despliega `geocode` y aplica `202612030001_delivery_map_points.sql`. `map_config` configura las teselas; `place_access` valida y autoriza búsquedas explícitas en Piura e identificación de puntos en Perú, con compuerta global de dos segundos. Después la app consulta Photon directamente sin enviarle JWT ni claves de Supabase. Conserva hasta 30 resultados en memoria mientras existe el selector, no un historial persistente de direcciones. Los modos proxy `place_search`, `reverse` y el contrato anterior por distrito se conservan, pero actualmente sufren HTTP 403 del proveedor desde el datacenter; no son la ruta de la app nueva. `PLACE_GEOCODER_URL`, `MAP_TILE_URL` y `MAP_ATTRIBUTION` son ajustes opcionales del servidor; por defecto usa Photon público y teselas OSM. No requiere claves de pago. El demo gratuito no garantiza disponibilidad ni cobertura.
 - **Push:** configura Firebase para el identificador Android de la app, completa los cuatro campos del cliente y prepara una cuenta de servicio con permiso de envío FCM. Su JSON privado se guarda en los secretos del servidor como `FCM_SERVICE_ACCOUNT_JSON`; añade también `PUSH_DISPATCH_SECRET`.
 - **Emisor:** [dispatch-push](supabase/functions/dispatch-push/index.ts) comprueba actualmente una identidad Firebase concreta del equipo. Ajusta esa comprobación si preparas otro proyecto.
 - **Programación:** revisa [supabase/setup_push_schedule.sql](supabase/setup_push_schedule.sql). Requiere `pg_cron`, `pg_net` y las entradas de Vault `encargalo_push_url` y `encargalo_push_secret`; el valor del secreto debe coincidir con el del emisor.
@@ -269,7 +273,11 @@ El borrador se guarda antes de abrir el selector. Si Android interrumpe la activ
 
 [LocationService](lib/core/device/hardware_services.dart) comprueba si la ubicación está activada, consulta o solicita permisos y obtiene una lectura con `geolocator`. Conserva latitud, longitud, precisión, fecha y condición de ubicación aproximada. El usuario revisa el resultado y confirma el punto antes de incorporarlo al borrador.
 
-El mapa se abre en una aplicación externa, con alternativa web en OpenStreetMap. Si no se concede permiso o no se obtiene una lectura, se puede continuar con una referencia escrita. La ubicación precisa de entrega queda accesible al cliente y al negocio elegido para el pedido, según las reglas del servidor.
+El selector permite buscar un lugar por nombre, ver calles y tocar el mapa para mover el marcador. El nombre y la referencia editable se muestran antes que las coordenadas. La búsqueda no es autocompletado: solo consulta al enviarla. Antes de cargar el mapa o consultar nombres se solicita consentimiento: OpenStreetMap recibe la zona visible; Supabase valida el texto o punto; Photon recibe la consulta directamente desde el dispositivo, sin credenciales de Encárgalo. Los proveedores de mapas y lugares también reciben la IP del dispositivo.
+
+Al mover el punto se borra su etiqueta anterior; «Identificar este punto» busca un nombre cercano sin desplazar las coordenadas seleccionadas. Un punto elegido en mapa o búsqueda no inventa precisión GPS. La referencia solo sustituye la del borrador al confirmar. El distrito canónico nunca se cambia automáticamente. También se puede abrir una aplicación externa tras confirmación.
+
+Las teselas identifican a Encárgalo, muestran atribución OSM y usan caché de siete días con límite de 50 MB, sin descargas masivas ni mapas offline. Si falla la conexión o el proveedor, se conserva el punto y se puede escribir una referencia. Si no se obtiene GPS, la referencia escrita sigue disponible en el formulario principal. La ubicación precisa de entrega queda accesible al cliente y al negocio elegido para el pedido, según las reglas del servidor.
 
 **Relación con la teoría:** servicios de ubicación, permisos en ejecución, incertidumbre de la medición, manejo de errores y protección de datos según el rol.
 
@@ -325,6 +333,8 @@ cd ..
 
 La ejecución de CI del 02/12/2026 sobre `main` (commit `187f049`) aprobó **133 pruebas Flutter y 20 pruebas de backend aisladas**.
 
+La verificación local de `1.2.0+6` aprobó **168 pruebas Flutter**, **28 de backend**, **60 comprobaciones comerciales cloud** y **17 del flujo real de lugares**, con análisis sin incidencias. Incluye 22 pruebas nuevas del selector y su transporte: consentimiento, interfaces a 360/390/430 px, texto ampliado, teclado, fallo del proveedor, precisión GPS y separación de credenciales. Las teselas transparentes se usan solo en pruebas de widgets; la producción solicita mapas reales de OpenStreetMap. Las consultas reales a Photon se ejecutaron desde esta computadora, tras autorización de Supabase; el proxy legado continúa limitado por HTTP 403 y no se cuenta como aprobado. Estos resultados no acreditan recepción de mapas, GPS, push o WorkManager en un teléfono ni CI remoto de los cambios locales.
+
 Antes, la revisión del 25/11/2026 ejecutó **51 pruebas Flutter y 15 pruebas SQL aisladas**, todas aprobadas. Los [registros adjuntos](docs/evidencias/RESULTADOS_PRUEBA.txt) corresponden al commit `48984c1`. El import innecesario registrado entonces fue corregido posteriormente en `main`.
 
 Las pruebas incluyen dinero y estados, HTTP/JSON, separación entre cuentas, persistencia, cola, sesión segura, formularios y reglas comerciales. Las pruebas de PostgreSQL usan PGlite y preparan infraestructura de prueba; no se conectan al backend del producto. Las pruebas del editor usan dobles de cámara y ubicación.
@@ -345,9 +355,9 @@ Los recorridos cubren:
 4. Producción, saldo final, entrega y confirmación de recepción.
 5. Publicación sin respuesta del servidor: queda en cola local y se reintenta.
 
-Según el estado documentado por el equipo en `main`, el escenario 5 ya pasa y los otros cuatro siguen en estabilización por las esperas del binding en vivo. Este archivo se ejecuta explícitamente y todavía no forma parte del workflow; no se considera una batería completa aprobada.
+En la preparación local `1.1.1+5` se estabilizó el binding de pruebas y aprobaron los cinco recorridos, sin sustituir la autenticación de producción por una simulación. `test/full_journey_test.dart` los incorpora al comando predeterminado `flutter test`; también siguen disponibles por ejecución explícita. Estos cambios permanecen locales, no están publicados en `main` remoto.
 
-El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en cada `push`, `pull request` o ejecución manual dos trabajos: análisis y pruebas unitarias/de widgets con Flutter 3.29.3, y pruebas PostgreSQL aisladas con Node.js 22 y PGlite. El recorrido ampliado se incorporará a CI cuando termine de estabilizarse.
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en cada `push`, `pull request` o ejecución manual dos trabajos: análisis y pruebas unitarias/de widgets con Flutter 3.29.3, y pruebas PostgreSQL aisladas con Node.js 22 y PGlite. Los recorridos ampliados se ejecutarán con el comando estándar cuando se autorice publicar sus cambios locales; no se ha ejecutado CI remoto sobre cambios aún no subidos.
 
 Estas pruebas no sustituyen la verificación física: cámara, GPS, notificaciones push, tareas en segundo plano, empaquetado Android y latencia real se comprueban en un dispositivo. Las reglas comerciales autoritativas siguen validándose con las pruebas PostgreSQL del backend.
 
@@ -392,7 +402,7 @@ En Windows, [tools/build-android.ps1](tools/build-android.ps1) prepara una copia
 | No se puede actualizar la APK instalada. | Compara identificador de aplicación, versión y certificado de firma. |
 | El registro exige confirmar el correo o no llega la recuperación. | Revisa Auth, redirecciones, correo no deseado, configuración SMTP y límites de envío. |
 | El servidor rechaza el distrito. | Comprueba la carga del catálogo `public.locations` y que la solicitud pertenezca a Piura. |
-| “Buscar referencia del distrito” rechaza una ubicación seleccionable. | `geocode` admite los distritos de Piura cargados en `public.locations`. Comprueba el catálogo y que el backend tenga aplicadas las migraciones y la función actualizada; como alternativa, utiliza referencia manual. |
+| La búsqueda o el mapa no responden. | Comprueba conexión, consentimiento y despliegue de `geocode`. Photon/OSM son servicios gratuitos con límites: espera unos segundos, prueba un nombre más específico o conserva la referencia manual. |
 | El inicio debug presenta un ANR en el emulador con gráficos por software. | En esta revisión se pudo continuar al iniciar con `enable-impeller=false`; con Flutter, la opción equivalente es `flutter run --no-enable-impeller --dart-define-from-file=config/public.json`. Revisa el resultado en tu dispositivo. |
 | No se obtiene ubicación. | Revisa permisos, servicio de ubicación y condiciones de recepción; en emulador, revisa su ubicación configurada. |
 | No llegan notificaciones. | Revisa permiso del dispositivo, activación de avisos, configuración Firebase, token, emisor y programación del servidor. |
@@ -412,7 +422,7 @@ Los informes y registros de la entrega anterior se conservan fuera del repositor
 
 - Extender a las consultas de solicitudes y otras pantallas la separación ya aplicada en cotizaciones y pedidos.
 - Ampliar la consulta sin conexión a solicitudes, inicio, perfiles y pagos.
-- Estabilizar los cuatro recorridos ampliados pendientes de `test/walkthrough_manual.dart` e incorporarlos después al workflow de GitHub existente.
+- Publicar los cambios locales y los cinco recorridos estabilizados solo cuando el propietario autorice subirlos al repositorio.
 - Facilitar el inicio desde una copia limpia: versión de SDK fijada, configuración de firma para desarrollo y herramientas adaptables a otro backend.
 - Completar el video, las evidencias en teléfono físico y la documentación del proceso de publicación.
 
@@ -422,5 +432,5 @@ Para proponer un cambio, crea una rama, explica el problema y adjunta cómo lo v
 
 Para reportar un error, indica versión de la aplicación, dispositivo, pasos, resultado esperado y resultado observado. Añade una captura si ayuda a reproducirlo.
 
-El catálogo territorial está basado en `peru-code-dev/ubigeo-peru`; su licencia se incluye en [assets/locations/LICENSE.txt](assets/locations/LICENSE.txt). La búsqueda y el mapa web utilizan OpenStreetMap/Nominatim con su atribución. La licencia del catálogo corresponde a ese recurso; el repositorio todavía no contiene un archivo de licencia general del proyecto.
+El catálogo territorial está basado en `peru-code-dev/ubigeo-peru`; su licencia se incluye en [assets/locations/LICENSE.txt](assets/locations/LICENSE.txt). La búsqueda utiliza Photon y el mapa OpenStreetMap, con atribución a sus colaboradores. La licencia del catálogo corresponde a ese recurso; el repositorio todavía no contiene un archivo de licencia general del proyecto.
 
