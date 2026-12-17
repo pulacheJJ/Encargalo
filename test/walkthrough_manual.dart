@@ -12,9 +12,9 @@ import 'support/fake_backend.dart';
 /// Supabase simulado y SQLite en memoria. No reemplaza la verificación física
 /// de cámara, GPS, push ni red móvil.
 Future<void> main() async {
-  LiveTestWidgetsFlutterBinding.ensureInitialized();
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Recorrido cliente: acceso, publicación y cierre de sesión', (
+  _journey('Recorrido cliente: acceso, publicación y cierre de sesión', (
     tester,
   ) async {
     _surface(tester);
@@ -27,7 +27,7 @@ Future<void> main() async {
           categories: const ['estampado'],
         );
     final fixture = await AppFixture.create(backend);
-    addTearDown(() => fixture.stop(tester));
+    addTearDown(() => tester.runAsync(() => fixture.stop(tester)));
     await fixture.pump(tester);
 
     expect(find.text('Qué gusto tenerte de vuelta'), findsOneWidget);
@@ -42,13 +42,13 @@ Future<void> main() async {
       'clave-segura',
     );
     await tester.tap(find.text('Ingresar'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('Hola, Ana'), findsOneWidget);
     expect(find.text('Crear mi solicitud'), findsOneWidget);
 
     await tester.tap(find.text('Crear mi solicitud'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('PASO 1 DE 4'), findsOneWidget);
 
     const title = 'Polos bordados para la promo';
@@ -63,9 +63,9 @@ Future<void> main() async {
       'Doce polos de algodón con bordado frontal y entrega coordinada.',
     );
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.text('Estampado').last);
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     await _tapVisible(tester, find.text('Continuar'));
     expect(find.text('PASO 2 DE 4'), findsOneWidget);
@@ -99,7 +99,7 @@ Future<void> main() async {
     );
     expect(card, findsOneWidget);
     await tester.tap(card);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Detalle de solicitud'), findsOneWidget);
     expect(find.text('Publicada'), findsWidgets);
 
@@ -112,7 +112,7 @@ Future<void> main() async {
     expect(find.text('Ingresar'), findsOneWidget);
   });
 
-  testWidgets('Recorrido negocio: cotizar una solicitud publicada', (
+  _journey('Recorrido negocio: cotizar una solicitud publicada', (
     tester,
   ) async {
     _surface(tester);
@@ -135,13 +135,13 @@ Future<void> main() async {
       title: 'Polos bordados para la promo',
     );
     final fixture = await AppFixture.create(backend);
-    addTearDown(() => fixture.stop(tester));
+    addTearDown(() => tester.runAsync(() => fixture.stop(tester)));
     await fixture.signIn('taller@fixture.invalid');
     await fixture.pump(tester);
 
     expect(find.text('Ver oportunidades'), findsOneWidget);
     await tester.tap(find.text('Ver oportunidades'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     final card = find.descendant(
       of: find.byType(RequestListScreen),
@@ -149,7 +149,7 @@ Future<void> main() async {
     );
     expect(card, findsOneWidget);
     await tester.tap(card);
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('Oportunidad'), findsOneWidget);
     await _tapVisible(tester, find.text('Cotizar este encargo'));
@@ -190,7 +190,7 @@ Future<void> main() async {
     expect(find.textContaining('Enviada'), findsWidgets);
   });
 
-  testWidgets(
+  _journey(
     'Recorrido acuerdo: aceptar, pagar adelanto y cancelar con devolución',
     (tester) async {
       _surface(tester);
@@ -215,7 +215,7 @@ Future<void> main() async {
       backend.addQuote(request: request, business: business, id: 'quote-1');
 
       final fixture = await AppFixture.create(backend);
-      addTearDown(() => fixture.stop(tester));
+      addTearDown(() => tester.runAsync(() => fixture.stop(tester)));
       await fixture.signIn('ana@fixture.invalid');
       await fixture.pump(tester);
 
@@ -226,7 +226,7 @@ Future<void> main() async {
           matching: find.text('Polos bordados para la promo'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       expect(find.text('Detalle de solicitud'), findsOneWidget);
       expect(find.text('S/ 250.00'), findsWidgets);
@@ -241,7 +241,7 @@ Future<void> main() async {
       await _tapVisible(tester, find.text('Registrar pago simulado'));
       expect(find.text('Importe de prueba'), findsOneWidget);
       await tester.tap(find.text('Confirmar simulación'));
-      await tester.pumpAndSettle();
+      await _settle(tester, allowModal: false);
 
       expect(backend.orders.single['paid_cents'], 5000);
       expect(find.text('Pago · S/ 50.00'), findsOneWidget);
@@ -254,7 +254,7 @@ Future<void> main() async {
         'Ya no necesito el producto para la actividad.',
       );
       await tester.tap(find.text('Confirmar cancelación'));
-      await tester.pumpAndSettle();
+      await _settle(tester, allowModal: false);
 
       expect(backend.orders.single['status'], 'cancelled');
       expect(backend.orders.single['paid_cents'], 0);
@@ -264,7 +264,7 @@ Future<void> main() async {
     },
   );
 
-  testWidgets('Recorrido pedido: producción, saldo final y entrega', (
+  _journey('Recorrido pedido: producción, saldo final y entrega', (
     tester,
   ) async {
     _surface(tester);
@@ -294,7 +294,7 @@ Future<void> main() async {
       paidCents: 5000,
     );
     final fixture = await AppFixture.create(backend);
-    addTearDown(() => fixture.stop(tester));
+    addTearDown(() => tester.runAsync(() => fixture.stop(tester)));
 
     await fixture.signIn('taller@fixture.invalid');
     await fixture.pump(tester);
@@ -305,7 +305,7 @@ Future<void> main() async {
         matching: find.text('Polos bordados para la promo'),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     await _tapVisible(tester, find.text('Marcar En producción'));
     await _confirm(tester);
@@ -316,11 +316,11 @@ Future<void> main() async {
     expect(backend.orders.single['status'], 'ready');
 
     await fixture.app.signOut();
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Ingresar'), findsOneWidget);
 
     await fixture.signIn('ana@fixture.invalid');
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await _openTab(tester, 'Pedidos');
     await tester.tap(
       find.descendant(
@@ -328,13 +328,13 @@ Future<void> main() async {
         matching: find.text('Polos bordados para la promo'),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('Listo'), findsWidgets);
     expect(find.textContaining('Completa el saldo simulado'), findsOneWidget);
     await _tapVisible(tester, find.text('Registrar pago simulado'));
     await tester.tap(find.text('Confirmar simulación'));
-    await tester.pumpAndSettle();
+    await _settle(tester, allowModal: false);
     expect(find.text('Pago · S/ 200.00'), findsOneWidget);
 
     await _tapVisible(tester, find.text('Confirmar recepción y entrega'));
@@ -348,7 +348,7 @@ Future<void> main() async {
     );
   });
 
-  testWidgets('Publicación sin respuesta queda pendiente y se reintenta', (
+  _journey('Publicación sin respuesta queda pendiente y se reintenta', (
     tester,
   ) async {
     _surface(tester);
@@ -359,7 +359,7 @@ Future<void> main() async {
       name: 'Ana Cliente',
     );
     final fixture = await AppFixture.create(backend);
-    addTearDown(() => fixture.stop(tester));
+    addTearDown(() => tester.runAsync(() => fixture.stop(tester)));
     await fixture.signIn('ana@fixture.invalid');
 
     backend.failPublishes = true;
@@ -384,7 +384,7 @@ Future<void> main() async {
 
     await fixture.pump(tester);
     await tester.tap(find.byTooltip('Sincronización'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Publicación pendiente'), findsOneWidget);
     expect(
       find.textContaining('El servicio no está disponible'),
@@ -393,7 +393,7 @@ Future<void> main() async {
 
     backend.failPublishes = false;
     await tester.tap(find.text('Intentar sincronizar'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('No hay envíos pendientes'), findsOneWidget);
     expect(backend.requests.single['title'], 'Tazas personalizadas');
@@ -402,16 +402,45 @@ Future<void> main() async {
   });
 }
 
+// SQLite FFI and SDK isolate setup/disposal require real asynchronous I/O.
+// The automated binding supplies frames without depending on a live display.
+void _journey(String name, Future<void> Function(WidgetTester) body) {
+  testWidgets(name, (tester) async {
+    await tester.runAsync(() => body(tester));
+  }, timeout: const Timeout(Duration(seconds: 60)));
+}
+
 Future<void> _write(WidgetTester tester, Finder field, String value) async {
   await tester.enterText(field, value);
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  await _settle(tester);
   await tester.tap(finder);
-  await tester.pumpAndSettle();
+  await _settle(tester);
+}
+
+Future<void> _settle(WidgetTester tester, {bool allowModal = true}) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  do {
+    // Let real SQLite/isolate I/O complete, then advance Flutter's fake clock.
+    // This is test-harness scheduling, never a delay added to the application.
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    await tester.pump(const Duration(milliseconds: 50));
+    // A busy action intentionally stays animated while awaiting user consent.
+    if (allowModal &&
+        (find.byType(AlertDialog).evaluate().isNotEmpty ||
+            find.byType(BottomSheet).evaluate().isNotEmpty)) {
+      await tester.pump(const Duration(milliseconds: 350));
+      return;
+    }
+    if (!tester.binding.hasScheduledFrame) return;
+  } while (DateTime.now().isBefore(deadline));
+  throw TestFailure(
+    'La interfaz no terminó la operación dentro de 10 segundos.',
+  );
 }
 
 Future<void> _confirm(WidgetTester tester) async {
@@ -421,19 +450,19 @@ Future<void> _confirm(WidgetTester tester) async {
   );
   expect(button, findsOneWidget);
   await tester.tap(button);
-  await tester.pumpAndSettle();
+  await _settle(tester, allowModal: false);
 }
 
 Future<void> _back(WidgetTester tester) async {
   await tester.tap(find.byType(BackButton));
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
   );
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 void _surface(WidgetTester tester) {
