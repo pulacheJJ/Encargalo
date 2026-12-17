@@ -15,7 +15,7 @@ Future<bool> confirm(BuildContext context, String title, String body) async =>
       builder:
           (c) => AlertDialog(
             title: Text(title),
-            content: Text(body),
+            content: SingleChildScrollView(child: Text(body)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
@@ -108,7 +108,7 @@ class OfflineNotice extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Sin conexión: se muestran datos guardados el $time. Se actualizarán al volver la conexión.',
+              'Hay consultas sin actualizar: se muestran datos guardados desde el $time. Se actualizarán al recuperar la conexión con el servidor.',
             ),
           ),
         ],
