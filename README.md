@@ -4,12 +4,22 @@
 
 Encárgalo es una aplicación Android que conecta a personas que necesitan productos personalizados con negocios de estampado, bordado, impresión y otros trabajos por encargo. El cliente describe lo que necesita, adjunta referencias, recibe cotizaciones y elige una propuesta. El negocio cotiza y actualiza el avance del pedido hasta su entrega.
 
-Proyecto del curso **Tecnología y Desarrollo Móvil**. Docente: **Taype Cruzado Henry Mitchell**. La implementación pone énfasis en el acceso a cámara y GPS de la semana 13 y los integra con persistencia local, APIs, autenticación y procesos en segundo plano.
+Trabajo Final del curso **Tecnología y Desarrollo Móvil** (Semestre 2026-II). Universidad Nacional de Piura, Facultad de Ingeniería Industrial, Escuela Profesional de Ingeniería Informática. Docente: **Ing. Henry Mitchell Taype Cruzado**. La implementación pone énfasis en el acceso a cámara y GPS de la semana 13 y los integra con persistencia local, APIs, autenticación y procesos en segundo plano.
 
-[Descargar APK](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.1.0) · [Ver código](https://github.com/pulacheJJ/Encargalo) · [Reportar un problema](https://github.com/pulacheJJ/Encargalo/issues)
+[Descargar APK v1.2.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.2.0) · [Ver video](#video-y-evidencias) · [Ver código](https://github.com/pulacheJJ/Encargalo) · [Reportar un problema](https://github.com/pulacheJJ/Encargalo/issues)
+
+## Integrantes
+
+| Apellidos y nombres |
+| --- |
+| Lertua Coico, Sebastian |
+| Macalupú Chavez, Daniel |
+| Orihuela López, José |
+| Pulache Pulache, Jaime |
 
 ## Contenido
 
+- [Integrantes](#integrantes)
 - [Funciones principales](#funciones-principales)
 - [Capturas de la aplicación](#capturas-de-la-aplicación)
 - [Instalar la aplicación](#instalar-la-aplicación)
@@ -61,18 +71,18 @@ la procedencia de cada archivo y los resultados están en el
 
 ## Instalar la aplicación
 
-**Actualización local verificada: `1.2.0+6`**, disponible en `apk/Encargalo.apk` (61.869.452 bytes; 59,00 MiB). Incluye búsqueda de lugares por nombre, mapa interactivo, marcador ajustable y referencia legible, además de las correcciones anteriores. Aprobó 168 pruebas Flutter, 28 de backend y 77 comprobaciones con servicios reales, con análisis sin incidencias, firma original e integridad verificadas. SHA-256: `141880E847565A1963DABFC0C2455D6FB9816A7671CF735369E1A62A7AB53294`. Instalar encima de la versión anterior sin desinstalar ni borrar datos. Esta actualización **no se ha subido a GitHub ni sustituye la release `v1.1.0`**; los registros nuevos se conservan fuera del proyecto, sin modificar `docs/`.
+**Versión actual: `1.2.0+6`**, publicada en la [release v1.2.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.2.0) como `Encargalo.apk` firmada (61.869.452 bytes; 59,00 MiB). SHA-256: `141880E847565A1963DABFC0C2455D6FB9816A7671CF735369E1A62A7AB53294`. Incluye búsqueda de lugares por nombre, mapa interactivo, marcador ajustable y referencia legible, además de las correcciones anteriores. Se instala encima de la versión anterior sin desinstalar ni borrar datos, porque conserva la firma original.
 
-La búsqueda nueva de `1.2.0` utiliza HTTPS directo desde el dispositivo a Photon, después de que Supabase valide y autorice cada consulta. Esta ruta se verificó con datos reales desde esta computadora, no desde Android. Los proxies del datacenter hacia Nominatim y Photon reciben HTTP 403: esa limitación antigua permanece documentada y no se contabiliza como aprobada. La app actual no depende de esos proxies para buscar nombres. Los servicios gratuitos no garantizan disponibilidad; GPS y referencia manual siguen disponibles. Falta la aceptación física en teléfono.
+La búsqueda nueva de `1.2.0` utiliza HTTPS directo desde el dispositivo a Photon, después de que Supabase valide y autorice cada consulta. Esta ruta se verificó con datos reales desde una computadora de desarrollo, no desde Android. Los proxies del datacenter hacia Nominatim y Photon reciben HTTP 403: esa limitación antigua permanece documentada y no se contabiliza como aprobada. La app actual no depende de esos proxies para buscar nombres. Los servicios gratuitos no garantizan disponibilidad; GPS y referencia manual siguen disponibles. Falta la aceptación física en teléfono.
 
-1. Para la actualización local `1.2.0`, copia al teléfono `apk/Encargalo.apk`. La [publicación GitHub v1.1.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.1.0) contiene la versión anterior, no esta actualización.
+1. Descarga `Encargalo.apk` desde la [release v1.2.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.2.0) en el teléfono o cópiala desde una computadora. La [release v1.1.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.1.0) conserva la versión anterior.
 2. En Android, abre el archivo y concede a la aplicación desde la que lo abriste el permiso para instalar aplicaciones, si el sistema lo solicita.
 3. Instala y abre **Encárgalo**. Necesitas conexión a Internet para crear una cuenta y comunicarte con el backend.
 4. Crea una cuenta de cliente o negocio. Si se solicita confirmar el correo, completa ese paso antes de iniciar sesión.
 
-La APK `v1.1.0` es anterior a la consulta sin conexión, la renovación de enlaces de imágenes y los demás cambios recientes de `main` descritos en este documento; para probarlos, ejecuta desde el código.
+La APK `v1.1.0` es anterior a la consulta sin conexión, la renovación de enlaces de imágenes, el mapa y los demás cambios descritos en este documento.
 
-**Versión declarada en el código local:** `1.2.0+6`. **Android mínimo:** 7.0, API 24. **Identificador:** `pe.edu.unp.encargalo`.
+**Versión declarada en el código:** `1.2.0+6`. **Android mínimo:** 7.0, API 24. **Identificador:** `pe.edu.unp.encargalo`.
 
 Para actualizar una instalación existente y conservar sus datos, utiliza una APK con la misma firma y una versión compatible. Conserva la firma original del equipo. Los emuladores permiten probar la interfaz; documenta si la cámara o la ubicación utilizadas son simuladas.
 
@@ -228,7 +238,7 @@ lib/
 └── features/
     ├── auth/                 Acceso, registro y recuperación
     ├── home/                 Inicio y navegación por rol
-    ├── locations/            Catálogo territorial y selección
+    ├── locations/            Catálogo territorial, mapa y búsqueda de lugares
     ├── marketplace/          Solicitudes, cotizaciones y pedidos
     ├── payments/             Pagos y cancelaciones simulados
     ├── profile/              Perfil y preferencias
@@ -331,9 +341,7 @@ npm test
 cd ..
 ```
 
-La ejecución de CI del 02/12/2026 sobre `main` (commit `187f049`) aprobó **133 pruebas Flutter y 20 pruebas de backend aisladas**.
-
-La verificación local de `1.2.0+6` aprobó **168 pruebas Flutter**, **28 de backend**, **60 comprobaciones comerciales cloud** y **17 del flujo real de lugares**, con análisis sin incidencias. Incluye 22 pruebas nuevas del selector y su transporte: consentimiento, interfaces a 360/390/430 px, texto ampliado, teclado, fallo del proveedor, precisión GPS y separación de credenciales. Las teselas transparentes se usan solo en pruebas de widgets; la producción solicita mapas reales de OpenStreetMap. Las consultas reales a Photon se ejecutaron desde esta computadora, tras autorización de Supabase; el proxy legado continúa limitado por HTTP 403 y no se cuenta como aprobado. Estos resultados no acreditan recepción de mapas, GPS, push o WorkManager en un teléfono ni CI remoto de los cambios locales.
+La ejecución de CI del 17/12/2026 sobre `main` (commit `e76373f`, versión `1.2.0+6`) aprobó **168 pruebas Flutter**, incluidos los cinco recorridos completos, y **28 pruebas de backend aisladas**, con `flutter analyze` sin incidencias. Antes de publicar se ejecutaron además **60 comprobaciones comerciales** y **17 del flujo real de lugares** contra los servicios cloud. Incluye 22 pruebas nuevas del selector y su transporte: consentimiento, interfaces a 360/390/430 px, texto ampliado, teclado, fallo del proveedor, precisión GPS y separación de credenciales. Las teselas transparentes se usan solo en pruebas de widgets; la producción solicita mapas reales de OpenStreetMap. Las consultas reales a Photon se ejecutaron desde una computadora de desarrollo, tras autorización de Supabase; el proxy legado continúa limitado por HTTP 403 y no se cuenta como aprobado. Estos resultados no acreditan recepción de mapas, GPS, push o WorkManager en un teléfono.
 
 Antes, la revisión del 25/11/2026 ejecutó **51 pruebas Flutter y 15 pruebas SQL aisladas**, todas aprobadas. Los [registros adjuntos](docs/evidencias/RESULTADOS_PRUEBA.txt) corresponden al commit `48984c1`. El import innecesario registrado entonces fue corregido posteriormente en `main`.
 
@@ -355,9 +363,9 @@ Los recorridos cubren:
 4. Producción, saldo final, entrega y confirmación de recepción.
 5. Publicación sin respuesta del servidor: queda en cola local y se reintenta.
 
-En la preparación local `1.1.1+5` se estabilizó el binding de pruebas y aprobaron los cinco recorridos, sin sustituir la autenticación de producción por una simulación. `test/full_journey_test.dart` los incorpora al comando predeterminado `flutter test`; también siguen disponibles por ejecución explícita. Estos cambios permanecen locales, no están publicados en `main` remoto.
+Se estabilizó el binding de pruebas sin sustituir la autenticación de producción por una simulación. `test/full_journey_test.dart` incorpora los cinco recorridos al comando predeterminado `flutter test`; también siguen disponibles por ejecución explícita.
 
-El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en cada `push`, `pull request` o ejecución manual dos trabajos: análisis y pruebas unitarias/de widgets con Flutter 3.29.3, y pruebas PostgreSQL aisladas con Node.js 22 y PGlite. Los recorridos ampliados se ejecutarán con el comando estándar cuando se autorice publicar sus cambios locales; no se ha ejecutado CI remoto sobre cambios aún no subidos.
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en cada `push`, `pull request` o ejecución manual dos trabajos: análisis y pruebas unitarias/de widgets con Flutter 3.29.3, y pruebas PostgreSQL aisladas con Node.js 22 y PGlite. Los recorridos ampliados se ejecutan dentro del comando estándar.
 
 Estas pruebas no sustituyen la verificación física: cámara, GPS, notificaciones push, tareas en segundo plano, empaquetado Android y latencia real se comprueban en un dispositivo. Las reglas comerciales autoritativas siguen validándose con las pruebas PostgreSQL del backend.
 
@@ -410,19 +418,20 @@ En Windows, [tools/build-android.ps1](tools/build-android.ps1) prepara una copia
 
 ## Video y evidencias
 
-**Video de demostración: pendiente de añadir el enlace del equipo.**
+**Video de demostración en YouTube:** _pendiente: reemplazar este texto por el enlace del video (Público o No listado)._
 
 La demostración debe mostrar cámara y ubicación dentro de una solicitud y continuar con el recorrido cliente → negocio → cotización → pedido. Explica qué hace el hardware, cómo se procesa el resultado y dónde se guarda.
 
 Las capturas del emulador se incluyen en [docs/capturas](docs/capturas). La revisión comprobó creación y publicación de la solicitud, foto, ubicación simulada, reapertura del borrador, cotización entre roles y pedido confirmado. Complementa este material con el video del equipo y las evidencias del teléfono físico. El alcance exacto de cada comprobación está en [RESULTADOS_PRUEBA.txt](docs/evidencias/RESULTADOS_PRUEBA.txt).
 
-Los informes y registros de la entrega anterior se conservan fuera del repositorio, en `../encargalo_documentacion/`. Para que el profesor pueda consultarlos desde GitHub, añade los materiales públicos al repositorio o publica un enlace accesible en este apartado.
+El informe técnico y la presentación ejecutiva se entregan en el Aula Virtual y no forman parte del repositorio.
 
 ## Mejoras pendientes
 
 - Extender a las consultas de solicitudes y otras pantallas la separación ya aplicada en cotizaciones y pedidos.
 - Ampliar la consulta sin conexión a solicitudes, inicio, perfiles y pagos.
-- Publicar los cambios locales y los cinco recorridos estabilizados solo cuando el propietario autorice subirlos al repositorio.
+- Completar la aceptación del mapa y la búsqueda de lugares en un teléfono físico.
+- Generar el App Bundle de `1.2.0` para una pista cerrada de Google Play; el AAB disponible corresponde a `1.1.0+4`.
 - Facilitar el inicio desde una copia limpia: versión de SDK fijada, configuración de firma para desarrollo y herramientas adaptables a otro backend.
 - Completar el video, las evidencias en teléfono físico y la documentación del proceso de publicación.
 
