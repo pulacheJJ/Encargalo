@@ -6,7 +6,7 @@ Encárgalo es una aplicación Android que conecta a personas que necesitan produ
 
 Trabajo Final del curso **Tecnología y Desarrollo Móvil** (Semestre 2026-II). Universidad Nacional de Piura, Facultad de Ingeniería Industrial, Escuela Profesional de Ingeniería Informática. Docente: **Ing. Henry Mitchell Taype Cruzado**. La implementación pone énfasis en el acceso a cámara y GPS de la semana 13 y los integra con persistencia local, APIs, autenticación y procesos en segundo plano.
 
-[Descargar APK v1.2.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.2.0) · [Ver video](#video-y-evidencias) · [Ver código](https://github.com/pulacheJJ/Encargalo) · [Reportar un problema](https://github.com/pulacheJJ/Encargalo/issues)
+[Descargar APK v1.2.0](https://github.com/pulacheJJ/Encargalo/releases/tag/v1.2.0) · [Ver video](https://youtu.be/N2TveFaRPP0) · [Ver código](https://github.com/pulacheJJ/Encargalo) · [Reportar un problema](https://github.com/pulacheJJ/Encargalo/issues)
 
 ## Integrantes
 
@@ -418,7 +418,7 @@ En Windows, [tools/build-android.ps1](tools/build-android.ps1) prepara una copia
 
 ## Video y evidencias
 
-**Video de demostración en YouTube:** _pendiente: reemplazar este texto por el enlace del video (Público o No listado)._
+**Video de demostración en YouTube:** [https://youtu.be/N2TveFaRPP0](https://youtu.be/N2TveFaRPP0)
 
 La demostración debe mostrar cámara y ubicación dentro de una solicitud y continuar con el recorrido cliente → negocio → cotización → pedido. Explica qué hace el hardware, cómo se procesa el resultado y dónde se guarda.
 
@@ -433,7 +433,7 @@ El informe técnico y la presentación ejecutiva se entregan en el Aula Virtual 
 - Completar la aceptación del mapa y la búsqueda de lugares en un teléfono físico.
 - Generar el App Bundle de `1.2.0` para una pista cerrada de Google Play; el AAB disponible corresponde a `1.1.0+4`.
 - Facilitar el inicio desde una copia limpia: versión de SDK fijada, configuración de firma para desarrollo y herramientas adaptables a otro backend.
-- Completar el video, las evidencias en teléfono físico y la documentación del proceso de publicación.
+- Completar las evidencias en teléfono físico y la documentación del proceso de publicación.
 
 ## Colaboración y créditos
 
