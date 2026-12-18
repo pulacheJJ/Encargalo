@@ -424,7 +424,7 @@ La demostración debe mostrar cámara y ubicación dentro de una solicitud y con
 
 Las capturas del emulador se incluyen en [docs/capturas](docs/capturas). La revisión comprobó creación y publicación de la solicitud, foto, ubicación simulada, reapertura del borrador, cotización entre roles y pedido confirmado. Complementa este material con el video del equipo y las evidencias del teléfono físico. El alcance exacto de cada comprobación está en [RESULTADOS_PRUEBA.txt](docs/evidencias/RESULTADOS_PRUEBA.txt).
 
-El informe técnico y la presentación ejecutiva se entregan en el Aula Virtual y no forman parte del repositorio.
+Los entregables del trabajo final están en [docs/entrega](docs/entrega): [Informe técnico (PDF)](docs/entrega/Informe_Tecnico_Encargalo.pdf), [Presentación ejecutiva](docs/entrega/Presentacion_Ejecutiva_Encargalo.pptx) y [Datos del grupo y enlaces (PDF)](docs/entrega/Datos_Grupo_y_Enlaces_Encargalo.pdf).
 
 ## Mejoras pendientes
 
